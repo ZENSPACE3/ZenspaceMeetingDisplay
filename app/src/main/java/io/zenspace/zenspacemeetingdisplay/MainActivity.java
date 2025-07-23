@@ -26,8 +26,6 @@ public class MainActivity extends AppCompatActivity {
     private ImageView statusIcon;
     private TextView statusText;
     private TextView statusDescription;
-    private MaterialButton bookNowButton;
-    private MaterialButton scheduleLaterButton;
     
     private Handler timeHandler;
     private Runnable timeRunnable;
@@ -78,9 +76,7 @@ public class MainActivity extends AppCompatActivity {
         
         // Set initial status
         updateMeetingStatus(currentStatus);
-        
-        // Set up button click listeners
-        setupButtonListeners();
+
         
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
@@ -95,8 +91,6 @@ public class MainActivity extends AppCompatActivity {
         statusIcon = findViewById(R.id.status_icon);
         statusText = findViewById(R.id.status_text);
         statusDescription = findViewById(R.id.status_description);
-        bookNowButton = findViewById(R.id.book_now_button);
-        scheduleLaterButton = findViewById(R.id.schedule_later_button);
     }
     
     private void setupTimeUpdates() {
@@ -105,7 +99,8 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void run() {
                 updateTime();
-                timeHandler.postDelayed(this, 1000); // Update every second
+                simulateStatusChange();
+                timeHandler.postDelayed(this, 5000); // Update every second
             }
         };
         timeHandler.post(timeRunnable);
@@ -121,24 +116,7 @@ public class MainActivity extends AppCompatActivity {
         currentTime.setText(currentTimeStr);
         currentDate.setText(currentDateStr);
     }
-    
-    private void setupButtonListeners() {
-        bookNowButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                // Handle book now action
-                // You can integrate with your booking system here
-            }
-        });
-        
-        scheduleLaterButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                // Handle schedule later action
-                // You can integrate with your scheduling system here
-            }
-        });
-    }
+
     
     public void updateMeetingStatus(MeetingStatus status) {
         currentStatus = status;
@@ -155,27 +133,9 @@ public class MainActivity extends AppCompatActivity {
         
         // Update icon color
         statusIcon.setColorFilter(android.graphics.Color.parseColor(status.getColorHex()));
-        
-        // Update button states based on status
-        updateButtonStates(status);
+
     }
-    
-    private void updateButtonStates(MeetingStatus status) {
-        boolean isAvailable = status == MeetingStatus.AVAILABLE || 
-                             status == MeetingStatus.AVAILABLE_NOW || 
-                             status == MeetingStatus.AVAILABLE_AT;
-        
-        bookNowButton.setEnabled(isAvailable);
-        scheduleLaterButton.setEnabled(isAvailable);
-        
-        if (isAvailable) {
-            bookNowButton.setAlpha(1.0f);
-            scheduleLaterButton.setAlpha(1.0f);
-        } else {
-            bookNowButton.setAlpha(0.5f);
-            scheduleLaterButton.setAlpha(0.5f);
-        }
-    }
+
     
     // Method to simulate status changes (for testing)
     public void simulateStatusChange() {

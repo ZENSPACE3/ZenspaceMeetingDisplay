@@ -9,4 +9,12 @@
     <color name="text_secondary">#64748b</color>
     <color name="background_light">#ffffff</color>
     <color name="background_light_blue">#e0e7ff</color>
+    
+    <!-- Status Colors for Meeting Room States -->
+    <color name="status_green">#4CAF50</color>      <!-- Available, Available Now -->
+    <color name="status_red">#F44336</color>        <!-- In Use, Not Available, Reserved -->
+    <color name="status_orange">#FF9800</color>     <!-- Available At (scheduled) -->
+    <color name="status_yellow">#FFC107</color>     <!-- In Service -->
+    <color name="status_grey">#9E9E9E</color>       <!-- Disabled, Not Assigned -->
+    <color name="status_blue">#2196F3</color>       <!-- Available At (general) -->
 </resources>

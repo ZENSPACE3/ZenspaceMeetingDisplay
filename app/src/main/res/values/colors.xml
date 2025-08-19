@@ -3,18 +3,19 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
     
-    <!-- ZenSpace Logo Colors - Light Theme -->
-    <color name="zenspace_blue">#1e3a8a</color>
-    <color name="text_primary">#1e293b</color>
-    <color name="text_secondary">#64748b</color>
-    <color name="background_light">#ffffff</color>
-    <color name="background_light_blue">#e0e7ff</color>
+    <!-- Splash Screen Colors -->
+    <color name="splash_blue_dark">#1e3a8a</color>
+    <color name="splash_blue_medium">#3b82f6</color>
+    <color name="splash_blue_light">#60a5fa</color>
+    <color name="splash_blue_light1">#4BB1FF</color>
+    <color name="splash_text_white">#FFFFFF</color>
+    <color name="splash_dimension_box_bg">#60a5fa</color>
     
-    <!-- Status Colors for Meeting Room States -->
-    <color name="status_green">#4CAF50</color>      <!-- Available, Available Now -->
-    <color name="status_red">#F44336</color>        <!-- In Use, Not Available, Reserved -->
-    <color name="status_orange">#FF9800</color>     <!-- Available At (scheduled) -->
-    <color name="status_yellow">#FFC107</color>     <!-- In Service -->
-    <color name="status_grey">#9E9E9E</color>       <!-- Disabled, Not Assigned -->
-    <color name="status_blue">#2196F3</color>       <!-- Available At (general) -->
+    <!-- Main Activity Colors -->
+    <color name="meeting_pod_green">#4CAF50</color>
+    <color name="meeting_pod_green_muted">#81C784</color>
+    <color name="timeline_blue">#1e3a8a</color>
+    <color name="status_available">#4CAF50</color>
+    <color name="status_scheduled">#FF9800</color>
+    <color name="status_unavailable">#F44336</color>
 </resources>

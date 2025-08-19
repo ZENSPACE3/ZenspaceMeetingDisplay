@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "11206140625",
+    "project_id": "zenspace-9a073",
+    "storage_bucket": "zenspace-9a073.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:11206140625:android:9beeed8ba84bf1fc495bf0",
+        "android_client_info": {
+          "package_name": "com.app.android.zenspace"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAjV6aibgd_u1TfNO99Nxa5KII9cmPdW0I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:11206140625:android:62fb26a38e0294a8495bf0",
+        "android_client_info": {
+          "package_name": "io.zenspace.zenspacemeetingdisplay"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAjV6aibgd_u1TfNO99Nxa5KII9cmPdW0I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

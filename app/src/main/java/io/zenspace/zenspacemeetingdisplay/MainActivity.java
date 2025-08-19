@@ -1,11 +1,18 @@
 package io.zenspace.zenspacemeetingdisplay;
 
+import static android.view.View.GONE;
+import static android.view.View.VISIBLE;
+
+import android.content.Intent;
+import android.content.res.Configuration;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.View;
+import android.util.Log;
 import android.widget.ImageView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -13,136 +20,81 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.google.android.material.button.MaterialButton;
+import com.bumptech.glide.Glide;
+
+import org.greenrobot.eventbus.EventBus;
+import org.greenrobot.eventbus.Subscribe;
+import org.greenrobot.eventbus.ThreadMode;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.Locale;
 
+import io.zenspace.zenspacemeetingdisplay.fcm.MessageEvent;
+import io.zenspace.zenspacemeetingdisplay.utils.Preferences;
+
 public class MainActivity extends AppCompatActivity {
 
-    private TextView currentTime;
+    private TextView currentTime, meetingPodName, availabilityStatus, availabilityDuration;
     private TextView currentDate;
-    private ImageView statusIcon;
-    private TextView statusText;
-    private TextView statusDescription;
-    
+    private TextView currentDateNav;
     private Handler timeHandler;
     private Runnable timeRunnable;
-    
-    // Meeting room status enum
-    public enum MeetingStatus {
-        DISABLED("Disabled", "System maintenance", R.drawable.ic_error_circle, "#9E9E9E"),
-        IN_SERVICE("In Service", "Under maintenance", R.drawable.ic_tools, "#FFC107"),
-        IN_USE("In Use", "Currently occupied", R.drawable.ic_people, "#F44336"),
-        AVAILABLE("Available", "Ready for booking", R.drawable.ic_check_circle, "#4CAF50"),
-        NOT_ASSIGNED("Not Assigned", "Unassigned pod", R.drawable.ic_help_circle, "#9E9E9E"),
-        RESERVED("Reserved", "Booked for later", R.drawable.ic_calendar_clock, "#F44336"),
-        NOT_AVAILABLE("Not Available", "Currently unavailable", R.drawable.ic_cancel, "#F44336"),
-        AVAILABLE_NOW("Available Now", "Ready for immediate booking", R.drawable.ic_check_circle, "#4CAF50"),
-        AVAILABLE_AT("Available At", "Available at scheduled time", R.drawable.ic_clock_check, "#FF9800");
-        
-        private final String displayText;
-        private final String description;
-        private final int iconRes;
-        private final String colorHex;
-        
-        MeetingStatus(String displayText, String description, int iconRes, String colorHex) {
-            this.displayText = displayText;
-            this.description = description;
-            this.iconRes = iconRes;
-            this.colorHex = colorHex;
-        }
-        
-        public String getDisplayText() { return displayText; }
-        public String getDescription() { return description; }
-        public int getIconRes() { return iconRes; }
-        public String getColorHex() { return colorHex; }
-    }
-    
-    private MeetingStatus currentStatus = MeetingStatus.AVAILABLE_NOW;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
-        setContentView(R.layout.activity_main);
-        
-        // Initialize views
-        initializeViews();
-        
-        // Set up time updates
-        setupTimeUpdates();
-        
-        // Set initial status
-        updateMeetingStatus(currentStatus);
 
-        
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
-            return insets;
-        });
+        String displayData = Preferences.get(MainActivity.this, Preferences.DISPLAY_DATA);
+        try {
+            handleMessageEvent(displayData);
+        } catch (JSONException e) {
+            e.printStackTrace();
+        }
     }
     
     private void initializeViews() {
         currentTime = findViewById(R.id.current_time);
         currentDate = findViewById(R.id.current_date);
-        statusIcon = findViewById(R.id.status_icon);
-        statusText = findViewById(R.id.status_text);
-        statusDescription = findViewById(R.id.status_description);
+        currentDateNav = findViewById(R.id.current_date_nav);
+        meetingPodName = findViewById(R.id.meeting_pod_name);
+        availabilityStatus = findViewById(R.id.availability_status);
+        availabilityDuration = findViewById(R.id.availability_duration);
     }
     
-    private void setupTimeUpdates() {
+    private void startTimeUpdates() {
         timeHandler = new Handler(Looper.getMainLooper());
         timeRunnable = new Runnable() {
             @Override
             public void run() {
-                updateTime();
-                simulateStatusChange();
-                timeHandler.postDelayed(this, 5000); // Update every second
+                updateTimeAndDate();
+                timeHandler.postDelayed(this, 1000); // Update every second
             }
         };
         timeHandler.post(timeRunnable);
     }
     
-    private void updateTime() {
-        SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", Locale.getDefault());
-        SimpleDateFormat dateFormat = new SimpleDateFormat("MMM dd, yyyy", Locale.getDefault());
+    private void updateTimeAndDate() {
+        SimpleDateFormat timeFormat = new SimpleDateFormat("h:mm a", Locale.getDefault());
+        SimpleDateFormat dateFormat = new SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault());
+        SimpleDateFormat dateNavFormat = new SimpleDateFormat("EEEE, d MMMM", Locale.getDefault());
         
-        String currentTimeStr = timeFormat.format(new Date());
-        String currentDateStr = dateFormat.format(new Date());
+        Date now = new Date();
         
-        currentTime.setText(currentTimeStr);
-        currentDate.setText(currentDateStr);
-    }
-
-    
-    public void updateMeetingStatus(MeetingStatus status) {
-        currentStatus = status;
-        
-        // Update status icon
-        statusIcon.setImageResource(status.getIconRes());
-        
-        // Update status text and color
-        statusText.setText(status.getDisplayText());
-        statusText.setTextColor(android.graphics.Color.parseColor(status.getColorHex()));
-        
-        // Update status description
-        statusDescription.setText(status.getDescription());
-        
-        // Update icon color
-        statusIcon.setColorFilter(android.graphics.Color.parseColor(status.getColorHex()));
-
-    }
-
-    
-    // Method to simulate status changes (for testing)
-    public void simulateStatusChange() {
-        MeetingStatus[] statuses = MeetingStatus.values();
-        int currentIndex = currentStatus.ordinal();
-        int nextIndex = (currentIndex + 1) % statuses.length;
-        updateMeetingStatus(statuses[nextIndex]);
+        if (currentTime != null) {
+            currentTime.setText(timeFormat.format(now));
+        }
+        if (currentDate != null) {
+            currentDate.setText(dateFormat.format(now));
+        }
+        if (currentDateNav != null) {
+            currentDateNav.setText(dateNavFormat.format(now));
+        }
     }
     
     @Override
@@ -152,4 +104,102 @@ public class MainActivity extends AppCompatActivity {
             timeHandler.removeCallbacks(timeRunnable);
         }
     }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        EventBus.getDefault().register(this); // register subscriber
+    }
+
+    @Override
+    public void onStop() {
+        EventBus.getDefault().unregister(this); // avoid memory leaks
+        super.onStop();
+    }
+
+    // Subscriber method (name can be anything)
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onMessageEvent(MessageEvent event) {
+        try{
+        if(Preferences.DISPLAY_DATA.equals(event.getType())) {
+            handleMessageEvent(event.getMessage());
+        }
+        }catch (Exception  e){
+            e.printStackTrace();
+            Toast.makeText(this, "Internal server error!", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void handleMessageEvent(String message) throws JSONException {
+        JSONObject jsonMessage = new JSONObject(message);
+
+        String imageUrl = jsonMessage.optString("display_device_screensaver_url");
+        // Choose layout based on flag
+        if (!imageUrl.isEmpty()) {
+            setContentView(R.layout.activity_main_with_ad);
+        } else {
+            setContentView(R.layout.activity_main);
+        }
+
+
+        // Initialize views
+        initializeViews();
+
+        // Apply window insets
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+            return insets;
+        });
+
+        // Start time updates
+        startTimeUpdates();
+
+        int orientation = getResources().getConfiguration().orientation;
+
+        if(!imageUrl.isEmpty() && orientation == Configuration.ORIENTATION_LANDSCAPE){
+            ImageView imageView = findViewById(R.id.imageViewBanner);
+            imageUrl = "https://zpcqtjhegmmsrlfldzen.supabase.co/storage/v1/object/public/meeting-space-videos/"+ imageUrl;
+            //load ad image
+            Glide.with(this)
+                    .load(imageUrl)
+                    .centerCrop()
+                    .into(imageView);
+        }
+
+        meetingPodName.setText(jsonMessage.optString("meeting_space_name"));
+        availabilityStatus.setText(getMeetingStateDisplayName(jsonMessage.optString("state")));
+        availabilityDuration.setText(String.format("available until %s", formatToLocalTime(jsonMessage.optString("available_until"))));
+
+    }
+
+    private String getMeetingStateDisplayName(String state){
+        switch (state) {
+            case "disabled": return "Disabled";
+            case "in-service": return "In Service";
+            case "in-use": return "In Use";
+            case "available": return "Available";
+            case "not-assigned": return "Not Assigned";
+            case "reserved": return "Reserved";
+            case "not-available": return "Not Available";
+            case "available-now": return "Available Now";
+            case "available-at": return "Available At";
+        }
+        return "";
+    }
+
+    public static String formatToLocalTime(String isoDateTime) {
+        // Parse the ISO string with timezone
+        ZonedDateTime zonedDateTime = null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            zonedDateTime = ZonedDateTime.parse(isoDateTime);
+            // Convert to device's default timezone
+            ZonedDateTime localTime = zonedDateTime.withZoneSameInstant(java.time.ZoneId.systemDefault());
+            // Format only the time (e.g., 9:30 AM)
+            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault());
+            return localTime.format(formatter);
+        }
+        return "";
+    }
+
 }

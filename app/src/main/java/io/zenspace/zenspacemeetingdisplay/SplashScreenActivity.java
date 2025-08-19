@@ -1,14 +1,28 @@
 package io.zenspace.zenspacemeetingdisplay;
 
+import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.View;
+import android.provider.Settings;
 import android.view.animation.Animation;
 import android.view.animation.AnimationUtils;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
@@ -16,15 +30,19 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.google.android.material.progressindicator.CircularProgressIndicator;
+import io.zenspace.zenspacemeetingdisplay.utils.Preferences;
 
 public class SplashScreenActivity extends AppCompatActivity {
 
     private ImageView logo;
-    private LinearLayout mainContent;
-    private CircularProgressIndicator loadingIndicator;
-    private View topDecoration;
-    private View bottomDecoration;
+    private TextView mainTitle;
+    private TextView subtitle;
+    private ProgressBar progressBar;
+    private boolean isInternetAvailable = false;
+    private boolean isNotificationPermissionGranted = false;
+    
+    // Permission launcher for notification permission
+    private ActivityResultLauncher<String> notificationPermissionLauncher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -34,10 +52,12 @@ public class SplashScreenActivity extends AppCompatActivity {
         
         // Initialize views
         logo = findViewById(R.id.logo);
-        mainContent = findViewById(R.id.main_content);
-        loadingIndicator = findViewById(R.id.loading_indicator);
-        topDecoration = findViewById(R.id.top_decoration);
-        bottomDecoration = findViewById(R.id.bottom_decoration);
+        mainTitle = findViewById(R.id.main_title);
+        subtitle = findViewById(R.id.subtitle);
+        progressBar = findViewById(R.id.progress_bar);
+        
+        // Initialize permission launcher
+        initializePermissionLauncher();
         
         // Apply window insets
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
@@ -46,26 +66,20 @@ public class SplashScreenActivity extends AppCompatActivity {
             return insets;
         });
         
-        // Start animations
-        startSplashAnimations();
+        // Check permissions and internet connection
+        checkPermissionsAndConnection();
     }
     
     private void startSplashAnimations() {
         // Initially hide elements
-        mainContent.setAlpha(0f);
-        loadingIndicator.setVisibility(View.INVISIBLE);
-        topDecoration.setAlpha(0f);
-        bottomDecoration.setAlpha(0f);
+        logo.setAlpha(0f);
+        mainTitle.setAlpha(0f);
+        subtitle.setAlpha(0f);
+        progressBar.setAlpha(0f);
         
-        // Animate decorative elements
+        // Animate logo first
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            topDecoration.animate().alpha(0.1f).setDuration(1000).start();
-            bottomDecoration.animate().alpha(0.08f).setDuration(1000).start();
-        }, 200);
-        
-        // Animate main content
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            mainContent.animate().alpha(1f).setDuration(1200).start();
+            logo.animate().alpha(1f).setDuration(800).start();
             
             // Logo scale animation
             Animation scaleIn = AnimationUtils.loadAnimation(this, R.anim.logo_scale_in);
@@ -84,20 +98,169 @@ public class SplashScreenActivity extends AppCompatActivity {
                 public void onAnimationRepeat(Animation animation) {}
             });
             logo.startAnimation(scaleIn);
-        }, 500);
+        }, 200);
         
-        // Show loading indicator
+        // Animate main title
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            loadingIndicator.setVisibility(View.VISIBLE);
-            loadingIndicator.animate().alpha(1f).setDuration(800).start();
-        }, 1500);
+            mainTitle.animate().alpha(1f).setDuration(600).start();
+        }, 600);
         
-        // Navigate to main activity
+        // Animate subtitle
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            Intent intent = new Intent(SplashScreenActivity.this, DeviceRegistrationActivity.class);
-            startActivity(intent);
-            finish();
-            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
-        }, 4000); // 4 seconds total
+            subtitle.animate().alpha(1f).setDuration(600).start();
+        }, 900);
+        
+        // Show progress bar
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            progressBar.animate().alpha(1f).setDuration(600).start();
+        }, 1200);
+        
+        // Navigate to next activity after 2 seconds
+        new Handler(Looper.getMainLooper()).postDelayed(this::navigateToNextActivity, 2000); // 2 seconds total
+    }
+    
+    private void initializePermissionLauncher() {
+        notificationPermissionLauncher = registerForActivityResult(
+            new ActivityResultContracts.RequestPermission(),
+            isGranted -> {
+                isNotificationPermissionGranted = isGranted;
+                if (isGranted) {
+                    // Permission granted, proceed with internet check
+                    checkInternetConnection();
+                } else {
+                    // Permission denied, show dialog to force user to grant permission
+                    showNotificationPermissionDialog();
+                }
+            }
+        );
+    }
+    
+    private void checkPermissionsAndConnection() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // Check notification permission for Android 13+
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+                isNotificationPermissionGranted = true;
+                checkInternetConnection();
+            } else {
+                // Request notification permission
+                requestNotificationPermission();
+            }
+        } else {
+            // For older Android versions, notification permission is granted by default
+            isNotificationPermissionGranted = true;
+            checkInternetConnection();
+        }
+    }
+    
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+        }
+    }
+    
+    private void showNotificationPermissionDialog() {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle(getString(R.string.notification_permission_title))
+               .setMessage(getString(R.string.notification_permission_message))
+               .setCancelable(false)
+               .setPositiveButton(getString(R.string.grant_permission), (dialog, which) -> {
+                   // Open app settings to manually grant permission
+                   openAppSettings();
+               })
+               .setNegativeButton(getString(R.string.exit_app), (dialog, which) -> {
+                   // Exit the app
+                   finish();
+               });
+        
+        AlertDialog dialog = builder.create();
+        dialog.show();
+    }
+    
+    private void openAppSettings() {
+        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+        intent.setData(android.net.Uri.fromParts("package", getPackageName(), null));
+        startActivity(intent);
+        
+        // Check permission again after returning from settings
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+                    isNotificationPermissionGranted = true;
+                    checkInternetConnection();
+                } else {
+                    // Still not granted, show dialog again
+                    showNotificationPermissionDialog();
+                }
+            }
+        }, 1000);
+    }
+    
+    private void checkInternetConnection() {
+        // Check internet connection in background
+        new Thread(() -> {
+            isInternetAvailable = isNetworkAvailable();
+            
+            // Run UI updates on main thread
+            runOnUiThread(() -> {
+                if (isInternetAvailable) {
+                    // Internet is available, start animations
+                    startSplashAnimations();
+                } else {
+                    // No internet connection, show error and retry
+                    showNoInternetError();
+                }
+            });
+        }).start();
+    }
+    
+    private boolean isNetworkAvailable() {
+        ConnectivityManager connectivityManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        
+        if (connectivityManager != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Network network = connectivityManager.getActiveNetwork();
+                if (network != null) {
+                    NetworkCapabilities capabilities = connectivityManager.getNetworkCapabilities(network);
+                    return capabilities != null && (
+                            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                    );
+                }
+            } else {
+                // For older Android versions
+                NetworkInfo activeNetworkInfo = connectivityManager.getActiveNetworkInfo();
+                return activeNetworkInfo != null && activeNetworkInfo.isConnected();
+            }
+        }
+        return false;
+    }
+    
+    private void showNoInternetError() {
+        // Show error message
+        Toast.makeText(this, getString(R.string.no_internet_message), Toast.LENGTH_LONG).show();
+        
+        // Update UI to show error state
+        if (subtitle != null) {
+            subtitle.setText(getString(R.string.no_internet_connection));
+        }
+        
+        // Retry after 3 seconds
+        new Handler(Looper.getMainLooper()).postDelayed(this::checkInternetConnection, 3000);
+    }
+    
+    private void navigateToNextActivity() {
+
+        //check if customer already registered
+        String displayData = Preferences.get(SplashScreenActivity.this, Preferences.DISPLAY_DATA);
+        Intent intent;
+        if (displayData.isEmpty()) {
+            intent = new Intent(SplashScreenActivity.this, DeviceRegistrationActivity.class);
+        } else {
+            intent = new Intent(SplashScreenActivity.this, MainActivity.class);
+        }
+        startActivity(intent);
+        finish();
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
     }
 }

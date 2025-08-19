@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Zenspace Meeting Display"
+rootProject.name = "ZenspaceMeetingDisplay"
 include ':app'

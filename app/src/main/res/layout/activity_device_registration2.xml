@@ -1,364 +1,255 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#f8f9fa"
-    android:padding="32dp"
+    android:background="#113E70"
     tools:context=".DeviceRegistration2Activity">
 
+    <!-- Main Content Area -->
     <LinearLayout
+        android:id="@+id/main_content"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        tools:ignore="MissingConstraints">
-
-    <!-- Header Section -->
-    <LinearLayout
-        android:id="@+id/header_section"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_centerInParent="true"
         android:orientation="vertical"
         android:gravity="center"
-        android:layout_gravity="center"
-        android:layout_marginBottom="30dp">
+        android:padding="50dp">
 
+        <!-- ZenSpace Logo -->
         <ImageView
-            android:layout_width="125dp"
-            android:layout_height="125dp"
-            android:layout_gravity="center"
-            android:contentDescription="TODO"
-            android:src="@drawable/logo"/>
+            android:id="@+id/logo"
+            android:layout_width="200dp"
+            android:layout_height="200dp"
+            android:src="@drawable/zenspace_logo"
+            android:layout_marginBottom="24dp" />
 
-
-
-        <!-- Description -->
+        <!-- Title -->
         <TextView
+            android:id="@+id/title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Enter this code in your admin dashboard to complete device registration"
-            android:textSize="20sp"
-            android:textColor="@color/text_primary"
-            android:fontFamily="sans-serif"
-            android:gravity="center"
-            android:lineSpacingExtra="4dp"
-            android:maxWidth="600dp" />
-
-    </LinearLayout>
-
-
-    <!-- Device Pairing Code Card -->
-    <androidx.cardview.widget.CardView
-        android:id="@+id/code_card"
-        android:layout_gravity="center"
-        android:layout_width="400dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        app:cardCornerRadius="12dp"
-        app:cardElevation="4dp"
-        app:cardBackgroundColor="@color/white"
-        app:layout_constraintWidth_percent="0.7">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:padding="20dp">
-
-            <!-- Code Display -->
-            <TextView
-                android:id="@+id/pairing_code"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="K7M9P3"
-                android:textSize="48sp"
-                android:textStyle="bold"
-                android:textColor="@color/text_primary"
-                android:fontFamily="monospace"
-                android:layout_marginBottom="12dp"
-                android:background="@drawable/code_background"
-                android:padding="16dp" />
-
-            <!-- Code Label -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Device Pairing Code"
-                android:textSize="16sp"
-                android:textColor="@color/text_secondary"/>
-
-        </LinearLayout>
-
-    </androidx.cardview.widget.CardView>
-
-
-
-    <!-- Admin Dashboard Steps Card -->
-    <androidx.cardview.widget.CardView
-        android:id="@+id/steps_card"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        app:cardCornerRadius="12dp"
-        app:cardElevation="4dp"
-        android:layout_gravity="center"
-        app:cardBackgroundColor="@color/white"
-        app:layout_constraintTop_toBottomOf="@id/code_card"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintWidth_percent="0.7">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="24dp">
-
-            <!-- Steps Header -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginBottom="20dp">
-
-                <ImageView
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:src="@drawable/ic_info_simple"
-                    android:contentDescription="Info"
-                    app:tint="@color/text_primary"
-                    android:layout_marginEnd="12dp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Admin Dashboard Steps:"
-                    android:textSize="16sp"
-                    android:textColor="@color/text_primary"
-                    android:textStyle="bold" />
-
-            </LinearLayout>
-
-            <!-- Steps List -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="1. Login to Automation portal"
-                    android:textSize="15sp"
-                    android:textColor="@color/text_secondary"
-                    android:layout_marginBottom="8dp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="2. Select customer"
-                    android:textSize="15sp"
-                    android:textColor="@color/text_secondary"
-                    android:layout_marginBottom="8dp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="3. Select Meeting Space"
-                    android:textSize="15sp"
-                    android:textColor="@color/text_secondary"
-                    android:layout_marginBottom="8dp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="4. Enter the 6 digit code in Popup and submit"
-                    android:textSize="15sp"
-                    android:textColor="@color/text_secondary"
-                    android:layout_marginBottom="8dp" />
-
-
-            </LinearLayout>
-
-        </LinearLayout>
-
-    </androidx.cardview.widget.CardView>
-
-    <!-- Action Buttons -->
-    <LinearLayout
-        android:visibility="gone"
-        android:id="@+id/action_buttons"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center"
-        android:layout_gravity="center"
-        android:layout_marginTop="32dp"
-        app:layout_constraintTop_toBottomOf="@id/steps_card"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintWidth_percent="0.7">
-
-        <!-- Generate New Code Button -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/generate_code_button"
-            android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_weight="1"
-            android:layout_marginEnd="12dp"
-            android:text="Generate New Code"
-            android:textSize="16sp"
-            android:textColor="@color/text_primary"
-            android:backgroundTint="@color/white"
-            app:cornerRadius="8dp"
-            app:strokeColor="@color/text_primary"
-            app:strokeWidth="1dp"
-            app:icon="@drawable/ic_refresh"
-            app:iconTint="@color/text_primary"
-            app:iconGravity="textStart" />
-
-        <!-- Check Status Button -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/check_status_button"
-            android:layout_width="0dp"
-            android:layout_height="56dp"
-            android:layout_weight="1"
-            android:layout_marginStart="12dp"
-            android:text="Check Status"
-            android:textSize="16sp"
+            android:text="@string/device_registration"
             android:textColor="@color/white"
-            android:backgroundTint="@color/zenspace_blue"
-            app:cornerRadius="8dp"
-            app:icon="@drawable/ic_check"
-            app:iconTint="@color/white"
-            app:iconGravity="textStart" />
+            android:textSize="43sp"
+            android:fontFamily="@font/roboto"
+            android:layout_marginBottom="16dp" />
+
+
+        <TextView
+            android:id="@+id/otp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/circular_corner_background"
+            android:gravity="center"
+            android:textSize="43sp"
+            android:textStyle="bold"
+            android:layout_margin="20sp"
+            android:text="123456"
+            android:paddingLeft="40sp"
+            android:paddingRight="40sp"
+            android:paddingTop="10sp"
+            android:paddingBottom="10sp"
+            android:fontFamily="@font/roboto"
+            android:layout_marginEnd="8dp" />
+
+        <!-- Instructions -->
+        <TextView
+            android:id="@+id/instructions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/device_pairing_instructions2"
+            android:textColor="@color/white"
+            android:textSize="28sp"
+            android:fontFamily="@font/roboto"
+            android:gravity="center"
+            android:layout_marginBottom="32dp"
+            android:maxWidth="300dp" />
+
+
+        <ProgressBar
+            android:id="@+id/progress_bar"
+            android:visibility="invisible"
+            android:layout_width="60dp"
+            android:layout_height="60dp"
+            android:indeterminate="true"
+            android:indeterminateTint="@android:color/white"
+            style="?android:attr/progressBarStyleLarge"/>
 
     </LinearLayout>
 
-
-    </LinearLayout>
-    <!-- Footer Status -->
+    <!-- Bottom Section -->
     <LinearLayout
-        android:id="@+id/footer_status"
-        android:layout_width="wrap_content"
-        android:layout_gravity="center"
+        android:background="#244CAE"
+        android:id="@+id/bottom_section"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_alignParentBottom="true"
         android:orientation="vertical"
-        android:gravity="center"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
+        android:padding="20dp">
 
-        <!-- Connection Status -->
+        <!-- How to get OTP Header -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center"
-            android:layout_marginBottom="16dp">
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center"
-                android:layout_marginEnd="24dp">
-
-                <ImageView
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:src="@drawable/ic_wifi"
-                    android:contentDescription="WiFi"
-                    app:tint="@color/text_secondary"
-                    android:layout_marginEnd="6dp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Connected"
-                    android:textSize="14sp"
-                    android:textColor="@color/text_secondary" />
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center"
-                android:layout_marginEnd="24dp">
-
-                <ImageView
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:src="@drawable/ic_shield_simple"
-                    android:contentDescription="Security"
-                    app:tint="@color/text_secondary"
-                    android:layout_marginEnd="6dp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Secure Connection"
-                    android:textSize="14sp"
-                    android:textColor="@color/text_secondary" />
-
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center">
-
-                <ImageView
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:src="@drawable/ic_server"
-                    android:contentDescription="Server"
-                    app:tint="@color/text_secondary"
-                    android:layout_marginEnd="6dp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Online"
-                    android:textSize="14sp"
-                    android:textColor="@color/text_secondary" />
-
-            </LinearLayout>
-
-        </LinearLayout>
-
-        <!-- Contact Support -->
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center"
-            android:padding="8dp">
+            android:gravity="center_vertical"
+            android:layout_gravity="center"
+            android:layout_marginBottom="24dp">
 
             <ImageView
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:src="@drawable/ic_headphones"
-                android:contentDescription="Support"
-                app:tint="@color/text_secondary"
+                android:background="@drawable/round_corner_background"
+                android:layout_width="50sp"
+                android:layout_height="50sp"
+                android:padding="5sp"
+                android:src="@drawable/admin_shield"
                 android:layout_marginEnd="8dp" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Contact Support"
-                android:textSize="14sp"
-                android:textColor="@color/text_secondary"
-                android:textStyle="bold"/>
+                android:text="@string/admin_dashboard_steps"
+                android:textColor="@color/white"
+                android:textSize="24sp"
+                android:fontFamily="@font/roboto" />
+
+        </LinearLayout>
+
+        <!-- Steps Container -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center">
+
+            <!-- Step 1 -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center">
+
+                <TextView
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:background="@drawable/step_number_circle"
+                    android:gravity="center"
+                    android:text="1"
+                    android:textColor="@color/black"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:fontFamily="@font/roboto"
+                    android:layout_marginBottom="8dp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/admin_dashboard_step1"
+                    android:textColor="@color/white"
+                    android:textSize="12sp"
+                    android:fontFamily="@font/roboto"
+                    android:gravity="center"/>
+
+            </LinearLayout>
+
+            <!-- Step 2 -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center">
+
+                <TextView
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:background="@drawable/step_number_circle"
+                    android:gravity="center"
+                    android:text="2"
+                    android:textColor="@color/black"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:fontFamily="@font/roboto"
+                    android:layout_marginBottom="8dp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/admin_dashboard_step2"
+                    android:textColor="@color/white"
+                    android:textSize="12sp"
+                    android:fontFamily="@font/roboto"
+                    android:gravity="center" />
+
+            </LinearLayout>
+
+            <!-- Step 3 -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center">
+
+                <TextView
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:background="@drawable/step_number_circle"
+                    android:gravity="center"
+                    android:text="3"
+                    android:textColor="@color/black"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:fontFamily="@font/roboto"
+                    android:layout_marginBottom="8dp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/admin_dashboard_step3"
+                    android:textColor="@color/white"
+                    android:textSize="12sp"
+                    android:fontFamily="@font/roboto"
+                    android:gravity="center" />
+
+            </LinearLayout>
+
+            <!-- Step 4 -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center">
+
+                <TextView
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:background="@drawable/step_number_circle"
+                    android:gravity="center"
+                    android:text="4"
+                    android:textColor="@color/black"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:fontFamily="@font/roboto"
+                    android:layout_marginBottom="8dp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/admin_dashboard_step4"
+                    android:textColor="@color/white"
+                    android:textSize="12sp"
+                    android:fontFamily="@font/roboto"
+                    android:gravity="center" />
+
+            </LinearLayout>
 
         </LinearLayout>
 
     </LinearLayout>
-</androidx.constraintlayout.widget.ConstraintLayout>
+
+</RelativeLayout>

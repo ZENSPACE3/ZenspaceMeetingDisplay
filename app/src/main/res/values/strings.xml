@@ -1,3 +1,51 @@
 <resources>
-    <string name="app_name">Zenspace Meeting Display</string>
+    <string name="app_name">ZenspaceMeetingDisplay</string>
+
+    <!-- Splash Screen Strings -->
+    <string name="splash_brand_name">ZenSpace</string>
+    <string name="splash_main_title">ZenSpace Meeting Display</string>
+    <string name="splash_subtitle">Smart Meeting Pods</string>
+    <string name="splash_dimension_260">260</string>
+    <string name="splash_dimension_211">211</string>
+
+    <!-- Device Registration Strings -->
+    <string name="device_pairing_title">Device Pairing Required</string>
+    <string name="device_pairing_instructions">Enter the 6-character OTP from your admin dashboard to pair this device.</string>
+    <string name="verify_pair_device">Verify &amp; Pair Device</string>
+    <string name="how_to_get_otp">How to get OTP:</string>
+    <string name="step_1">Login to your \nAutomation dashboard</string>
+    <string name="step_2">Select \ncustomer name</string>
+    <string name="step_3">Meeting Room Display \nOTP will be displayed</string>
+    <string name="step_4">Copy the \n6-character OTP</string>
+
+    <string name="device_registration">Device Registration</string>
+    <string name="device_pairing_instructions2">Enter this code in your admin dashboard to complete \ndevice registration</string>
+    <string name="admin_dashboard_steps">Admin Dashboard Steps:</string>
+    <string name="admin_dashboard_step1">Login to \nAutomation portal</string>
+    <string name="admin_dashboard_step2">Select \ncustomer</string>
+    <string name="admin_dashboard_step3">Select \nMeeting Space</string>
+    <string name="admin_dashboard_step4">Enter the 6 digit code \nin Popup and submit</string>
+    
+    <!-- Main Activity Strings -->
+    <string name="meeting_pod_name">Meeting Pod Alpha-7</string>
+    <string name="capacity_text">Capacity: 4 people</string>
+    <string name="available_now">Available Now</string>
+    <string name="available_until">available until 9:30 AM</string>
+    <string name="quick_book">Quick Book</string>
+    <string name="scan_to_book">Scan to book \nthis meeting pod</string>
+    <string name="time_format">9:12 AM</string>
+    <string name="date_format">Monday, 11 August 2025</string>
+    <string name="navigation_previous">←</string>
+    <string name="navigation_next">→</string>
+    
+    <!-- Internet Connection Strings -->
+    <string name="no_internet_connection">No Internet Connection</string>
+    <string name="no_internet_message">No internet connection. Please check your network settings.</string>
+    <string name="checking_connection">Checking connection...</string>
+    
+    <!-- Notification Permission Strings -->
+    <string name="notification_permission_title">Notification Permission Required</string>
+    <string name="notification_permission_message">This app requires notification permission to function properly. Please grant notification permission to continue.</string>
+    <string name="grant_permission">Grant Permission</string>
+    <string name="exit_app">Exit App</string>
 </resources>

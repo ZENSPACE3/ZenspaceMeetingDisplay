@@ -1,800 +1,393 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/main_gradient_background"
+    android:background="@drawable/background_green_overlay"
     tools:context=".MainActivity">
 
-    <!-- Dark Header Section -->
-    <LinearLayout
-        android:id="@+id/header_section"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:background="@drawable/header_background"
-        android:padding="5dp"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
 
-        <ImageView
-            android:layout_width="50dp"
-            android:layout_height="50dp"
-            android:src="@drawable/ic_meeting_pod"
-            android:contentDescription="Pod Icon"
-            android:layout_marginEnd="8dp" />
-
-        <!-- Left Side - Pod Info -->
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
+            <!-- Top Header Bar -->
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:id="@+id/header_bar"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_alignParentTop="true"
                 android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginBottom="4dp">
+                android:padding="16dp"
+                android:gravity="center_vertical">
 
-
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Meeting Pod Alpha-7"
-                    android:textSize="24sp"
-                    android:textColor="@color/white"
-                    android:textStyle="bold" />
-
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Conference Room - 2nd Floor"
-                android:textSize="16sp"
-                android:textColor="@color/white"
-                android:alpha="0.9" />
-
-        </LinearLayout>
-
-        <!-- Right Side - Status & Time -->
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="end">
-
-            <!-- Time -->
-            <TextView
-                android:id="@+id/current_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="14:25"
-                android:textSize="32sp"
-                android:textColor="@color/white"
-                android:textStyle="bold"
-                android:gravity="end" />
-
-            <!-- Date -->
-            <TextView
-                android:id="@+id/current_date"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Jan 22, 2025"
-                android:textSize="16sp"
-                android:textColor="@color/white"
-                android:alpha="0.9"
-                android:gravity="end" />
-
-        </LinearLayout>
-
-    </LinearLayout>
-
-    <!-- Main Content Area -->
-    <LinearLayout
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:orientation="vertical"
-        android:padding="15dp"
-        app:layout_constraintTop_toBottomOf="@id/header_section"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
-
-        <!-- Main Status Card -->
-        <androidx.cardview.widget.CardView
-            android:id="@+id/status_card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="32dp"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="8dp"
-            app:cardBackgroundColor="@color/white">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:gravity="center"
-                android:padding="20dp">
-
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="120dp"
-                android:orientation="horizontal"
-                android:gravity="center_horizontal">
-
-                <!-- Status Icon -->
-                <ImageView
-                    android:id="@+id/status_icon"
-                    android:layout_width="100dp"
-                    android:layout_height="match_parent"
-                    android:layout_gravity="center"
-                    android:src="@drawable/ic_check_circle"
-                    android:contentDescription="Status Icon"
-                    app:tint="@color/status_green" />
-
-                <!-- Status Text -->
-                <TextView
-                    android:id="@+id/status_text"
-                    android:layout_width="wrap_content"
-                    android:layout_height="match_parent"
-                    android:layout_gravity="center"
-                    android:gravity="center"
-                    android:text="Available Now"
-                    android:textColor="@color/status_green"
-                    android:textSize="80sp"
-                    android:textStyle="bold" />
-
-
-            </LinearLayout>
-
-            <!-- Status Description -->
-            <TextView
-                android:id="@+id/status_description"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Ready for immediate booking"
-                android:textSize="18sp"
-                android:textColor="@color/text_secondary"
-                android:gravity="center" />
-
-            </LinearLayout>
-        </androidx.cardview.widget.CardView>
-
-        <!-- Bottom Content Row -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:orientation="horizontal"
-            android:layout_marginBottom="24dp">
-
-
-
-
-            <!-- Pod Information -->
-            <androidx.cardview.widget.CardView
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                app:cardCornerRadius="20dp"
-                android:layout_margin="10sp"
-                app:cardElevation="8dp"
-                app:cardBackgroundColor="@color/white">
-
+                <!-- Left Side - Logo and Pod Info -->
                 <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:orientation="vertical"
-                    android:padding="24dp">
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
 
-                    <!-- Header with Icon and Title -->
+                    <ImageView
+                        android:layout_width="80dp"
+                        android:layout_height="80dp"
+                        android:src="@drawable/icon"
+                        android:layout_marginEnd="16dp" />
+
                     <LinearLayout
-                        android:layout_width="match_parent"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:layout_marginBottom="24dp"
-                        android:background="@drawable/pod_info_header_bg"
-                        android:padding="16dp"
-                        android:layout_marginStart="-24dp"
-                        android:layout_marginEnd="-24dp"
-                        android:layout_marginTop="-24dp">
-
-                        <ImageView
-                            android:layout_width="28dp"
-                            android:layout_height="28dp"
-                            android:src="@drawable/ic_meeting_pod"
-                            android:contentDescription="Pod Icon"
-                            app:tint="@color/zenspace_blue"
-                            android:layout_marginEnd="12dp" />
+                        android:orientation="vertical">
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Pod Details"
-                            android:textSize="20sp"
-                            android:textColor="@color/zenspace_blue"
-                            android:textStyle="bold" />
+                            android:text="@string/meeting_pod_name"
+                            android:textColor="@color/white"
+                            android:textSize="30sp"
+                            android:textStyle="bold"
+                            android:fontFamily="@font/roboto" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/capacity_text"
+                            android:textColor="@color/white"
+                            android:textSize="24sp"
+                            android:fontFamily="@font/roboto" />
 
                     </LinearLayout>
 
-                    <!-- Capacity Section -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
+                </LinearLayout>
+
+                <!-- Right Side - Time and Date -->
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:gravity="end">
+
+                    <TextView
+                        android:id="@+id/current_time"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:layout_marginBottom="20dp"
-                        android:background="@drawable/info_item_background"
-                        android:padding="16dp">
+                        android:text="@string/time_format"
+                        android:textColor="@color/white"
+                        android:textSize="35sp"
+                        android:textStyle="bold"
+                        android:fontFamily="@font/roboto" />
+
+                    <TextView
+                        android:id="@+id/current_date"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/date_format"
+                        android:textColor="@color/white"
+                        android:textSize="24sp"
+                        android:fontFamily="@font/roboto" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <!-- Header Separator Line -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_below="@id/header_bar"
+                android:background="@color/white" />
+
+            <!-- Main Content Area -->
+            <LinearLayout
+                android:weightSum="3"
+                android:id="@+id/main_content"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_below="@id/header_bar"
+                android:layout_above="@id/timeline_bar"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="30dp">
+
+                <TextView
+                    android:id="@+id/availability_status"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/available_now"
+                    android:textColor="@color/white"
+                    android:textSize="90sp"
+                    android:textStyle="bold"
+                    android:fontFamily="@font/roboto"
+                    android:layout_marginBottom="16dp" />
+
+                <TextView
+                    android:id="@+id/availability_duration"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/available_until"
+                    android:textColor="@color/white"
+                    android:textSize="40sp"
+                    android:fontFamily="@font/roboto" />
+
+
+
+                    <LinearLayout
+                        android:layout_marginTop="50dp"
+                        android:layout_marginStart="20sp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:gravity="center">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/quick_book"
+                            android:textColor="@color/white"
+                            android:textSize="47sp"
+                            android:textStyle="bold"
+                            android:fontFamily="@font/roboto" />
 
                         <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:src="@drawable/ic_people"
-                            android:contentDescription="Capacity"
-                            app:tint="@color/status_green"
-                            android:layout_marginEnd="12dp" />
+                            android:id="@+id/qr_code"
+                            android:layout_width="180dp"
+                            android:layout_height="180dp"
+                            android:background="@color/white"
+                            android:padding="16dp"
+                            android:layout_marginTop="20dp"
+                            android:src="@drawable/qr"
+                            android:scaleType="fitCenter" />
 
-                        <LinearLayout
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/scan_to_book"
+                            android:textColor="@color/white"
+                            android:textSize="30sp"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:fontFamily="@font/roboto"/>
+
+                    </LinearLayout>
+
+            </LinearLayout>
+
+            <!-- Bottom Timeline Bar -->
+            <LinearLayout
+                android:id="@+id/timeline_bar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_alignParentBottom="true"
+                android:orientation="vertical"
+                android:background="#113E70"
+                android:padding="16dp">
+
+                <!-- Timeline Separator Line -->
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/white"
+                    android:layout_marginBottom="16dp" />
+
+                <!-- Time Slots Row -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginBottom="21dp">
+
+                    <!-- Navigation Arrow Left -->
+                    <ImageView
+                        android:id="@+id/nav_left"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/arrow_left"
+                        android:layout_marginEnd="16dp" />
+
+                    <!-- Time Slots -->
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="horizontal"
+                        android:gravity="center">
+
+                        <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Capacity"
-                                android:textSize="14sp"
-                                android:textColor="@color/text_secondary"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="4 People"
-                                android:textSize="18sp"
-                                android:textColor="@color/text_primary"
-                                android:textStyle="bold" />
-
-                        </LinearLayout>
+                            android:text="9:00 AM"
+                            android:textColor="@color/white"
+                            android:textSize="12sp"
+                            android:gravity="center"
+                            android:fontFamily="@font/roboto" />
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:text="✓"
-                            android:textSize="20sp"
-                            android:textColor="@color/status_green"
-                            android:textStyle="bold" />
+                            android:layout_weight="1"
+                            android:text="9:30 AM"
+                            android:textColor="@color/white"
+                            android:textSize="12sp"
+                            android:gravity="center"
+                            android:fontFamily="@font/roboto" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="10:00 AM"
+                            android:textColor="@color/white"
+                            android:textSize="12sp"
+                            android:gravity="center"
+                            android:fontFamily="@font/roboto" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="11:00 AM"
+                            android:textColor="@color/white"
+                            android:textSize="12sp"
+                            android:gravity="center"
+                            android:fontFamily="@font/roboto" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="11:30 AM"
+                            android:textColor="@color/white"
+                            android:textSize="12sp"
+                            android:gravity="center"
+                            android:fontFamily="@font/roboto" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="12:00 PM"
+                            android:textColor="@color/white"
+                            android:textSize="12sp"
+                            android:gravity="center"
+                            android:fontFamily="@font/roboto" />
 
                     </LinearLayout>
 
-                    <!-- Amenities Section -->
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Amenities"
-                        android:textSize="16sp"
-                        android:textColor="@color/text_primary"
-                        android:textStyle="bold"
-                        android:layout_marginBottom="12dp" />
-
-                    <!-- Amenities Grid -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <!-- Row 1 -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:layout_marginBottom="8dp">
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="horizontal"
-                                android:gravity="center_vertical"
-                                android:background="@drawable/amenity_item_bg"
-                                android:padding="12dp"
-                                android:layout_marginEnd="4dp">
-
-                                <ImageView
-                                    android:layout_width="16dp"
-                                    android:layout_height="16dp"
-                                    android:src="@drawable/ic_tv"
-                                    android:contentDescription="TV"
-                                    app:tint="@color/zenspace_blue"
-                                    android:layout_marginEnd="8dp" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="TV"
-                                    android:textSize="14sp"
-                                    android:textColor="@color/text_primary" />
-
-                            </LinearLayout>
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="horizontal"
-                                android:gravity="center_vertical"
-                                android:background="@drawable/amenity_item_bg"
-                                android:padding="12dp"
-                                android:layout_marginStart="4dp">
-
-                                <ImageView
-                                    android:layout_width="16dp"
-                                    android:layout_height="16dp"
-                                    android:src="@drawable/ic_whiteboard"
-                                    android:contentDescription="Whiteboard"
-                                    app:tint="@color/zenspace_blue"
-                                    android:layout_marginEnd="8dp" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Whiteboard"
-                                    android:textSize="14sp"
-                                    android:textColor="@color/text_primary" />
-
-                            </LinearLayout>
-
-                        </LinearLayout>
-
-                        <!-- Row 2 -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:layout_marginBottom="8dp">
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="horizontal"
-                                android:gravity="center_vertical"
-                                android:background="@drawable/amenity_item_bg"
-                                android:padding="12dp"
-                                android:layout_marginEnd="4dp">
-
-                                <ImageView
-                                    android:layout_width="16dp"
-                                    android:layout_height="16dp"
-                                    android:src="@drawable/ic_wifi"
-                                    android:contentDescription="Wi-Fi"
-                                    app:tint="@color/zenspace_blue"
-                                    android:layout_marginEnd="8dp" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Wi-Fi"
-                                    android:textSize="14sp"
-                                    android:textColor="@color/text_primary" />
-
-                            </LinearLayout>
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="horizontal"
-                                android:gravity="center_vertical"
-                                android:background="@drawable/amenity_item_bg"
-                                android:padding="12dp"
-                                android:layout_marginStart="4dp">
-
-                                <ImageView
-                                    android:layout_width="16dp"
-                                    android:layout_height="16dp"
-                                    android:src="@drawable/ic_fan"
-                                    android:contentDescription="Fan"
-                                    app:tint="@color/zenspace_blue"
-                                    android:layout_marginEnd="8dp" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Fan"
-                                    android:textSize="14sp"
-                                    android:textColor="@color/text_primary" />
-
-                            </LinearLayout>
-
-                        </LinearLayout>
-
-                        <!-- Row 3 -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal">
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="horizontal"
-                                android:gravity="center_vertical"
-                                android:background="@drawable/amenity_item_bg"
-                                android:padding="12dp"
-                                android:layout_marginEnd="4dp">
-
-                                <ImageView
-                                    android:layout_width="16dp"
-                                    android:layout_height="16dp"
-                                    android:src="@drawable/ic_light"
-                                    android:contentDescription="Light"
-                                    app:tint="@color/zenspace_blue"
-                                    android:layout_marginEnd="8dp" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Light"
-                                    android:textSize="14sp"
-                                    android:textColor="@color/text_primary" />
-
-                            </LinearLayout>
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="horizontal"
-                                android:gravity="center_vertical"
-                                android:background="@drawable/amenity_item_bg"
-                                android:padding="12dp"
-                                android:layout_marginStart="4dp">
-
-                                <ImageView
-                                    android:layout_width="16dp"
-                                    android:layout_height="16dp"
-                                    android:src="@drawable/ic_seat"
-                                    android:contentDescription="Seats"
-                                    app:tint="@color/zenspace_blue"
-                                    android:layout_marginEnd="8dp" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Comfortable Seats"
-                                    android:textSize="14sp"
-                                    android:textColor="@color/text_primary" />
-
-                            </LinearLayout>
-
-                        </LinearLayout>
-
-                    </LinearLayout>
+                    <!-- Navigation Arrow Right -->
+                    <ImageView
+                        android:id="@+id/nav_right"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/arrow_right"
+                        android:layout_marginStart="16dp" />
 
                 </LinearLayout>
 
-            </androidx.cardview.widget.CardView>
-
-            <androidx.cardview.widget.CardView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:layout_margin="10sp"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="4dp"
-            app:cardBackgroundColor="@color/white">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:orientation="vertical"
-                android:layout_gravity="center"
-                android:padding="24dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Quick Book"
-                    android:layout_gravity="center"
-                    android:textSize="25sp"
-                    android:textColor="@color/text_primary"
-                    android:textStyle="bold"
-                    android:layout_marginBottom="20dp" />
-
-                <!-- QR Code Placeholder -->
-                <View
-                    android:layout_width="170dp"
-                    android:layout_height="170dp"
-                    android:background="@drawable/qr"
-                    android:layout_gravity="center"
-                    android:layout_marginBottom="16dp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Scan to book this meeting pod"
-                    android:textSize="14sp"
-                    android:layout_gravity="center"
-                    android:textColor="@color/text_secondary"
-                    android:gravity="center"
-                    android:layout_marginBottom="16dp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:text="https://zenspace.io/book/alpha7"
-                    android:textSize="12sp"
-                    android:textColor="@color/zenspace_blue"
-                    android:gravity="center"
-                    android:background="@drawable/url_background"
-                    android:padding="8dp" />
-
-            </LinearLayout>
-
-        </androidx.cardview.widget.CardView>
-
-            <!-- Today's Schedule -->
-            <androidx.cardview.widget.CardView
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:layout_margin="10sp"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="4dp"
-                app:cardBackgroundColor="@color/white">
-
+                <!-- Status Blocks Row -->
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:orientation="vertical"
-                    android:padding="24dp">
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginBottom="16dp">
 
+                    <!-- Spacer for arrow alignment -->
+                    <View
+                        android:layout_width="24dp"
+                        android:layout_height="21dp"
+                        android:layout_marginEnd="16dp" />
+
+                    <!-- Status Blocks -->
                     <LinearLayout
-                        android:layout_width="match_parent"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
+                        android:layout_weight="1"
                         android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:layout_marginBottom="20dp">
+                        android:gravity="center">
 
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:src="@drawable/ic_calendar"
-                            android:contentDescription="Calendar"
-                            app:tint="@color/text_primary"
-                            android:layout_marginEnd="8dp" />
+                        <View
+                            android:layout_width="0dp"
+                            android:layout_height="21dp"
+                            android:layout_weight="1"
+                            android:layout_marginHorizontal="2dp"
+                            android:background="@drawable/timeline_block_available" />
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Today's Schedule"
-                            android:textSize="18sp"
-                            android:textColor="@color/text_primary"
-                            android:textStyle="bold" />
+                        <View
+                            android:layout_width="0dp"
+                            android:layout_height="21dp"
+                            android:layout_weight="1"
+                            android:layout_marginHorizontal="2dp"
+                            android:background="@drawable/timeline_block_scheduled" />
 
-                    </LinearLayout>
+                        <View
+                            android:layout_width="0dp"
+                            android:layout_height="21dp"
+                            android:layout_weight="1"
+                            android:layout_marginHorizontal="2dp"
+                            android:background="@drawable/timeline_block_scheduled" />
 
-                    <!-- Schedule List -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:orientation="vertical">
+                        <View
+                            android:layout_width="0dp"
+                            android:layout_height="21dp"
+                            android:layout_weight="1"
+                            android:layout_marginHorizontal="2dp"
+                            android:background="@drawable/timeline_block_unavailable" />
 
-                        <!-- Available 09:00 - 11:00 -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical"
-                            android:padding="12dp"
-                            android:background="@drawable/schedule_item_background"
-                            android:layout_marginBottom="8dp">
+                        <View
+                            android:layout_width="0dp"
+                            android:layout_height="21dp"
+                            android:layout_weight="1"
+                            android:layout_marginHorizontal="2dp"
+                            android:background="@drawable/timeline_block_available" />
 
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="vertical">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="John"
-                                    android:textSize="16sp"
-                                    android:textColor="@color/text_primary"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="09:00 - 11:00"
-                                    android:textSize="14sp"
-                                    android:textColor="@color/text_secondary" />
-
-                            </LinearLayout>
-
-                            <View
-                                android:layout_width="8dp"
-                                android:layout_height="8dp"
-                                android:background="@drawable/schedule_dot_red"
-                                android:layout_marginStart="12dp" />
-
-                        </LinearLayout>
-
-                        <!-- Team Standup 11:00 - 11:30 -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical"
-                            android:padding="12dp"
-                            android:background="@drawable/schedule_item_background"
-                            android:layout_marginBottom="8dp">
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="vertical">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Vaibhav"
-                                    android:textSize="16sp"
-                                    android:textColor="@color/text_primary"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="12:00 - 12:30"
-                                    android:textSize="14sp"
-                                    android:textColor="@color/text_secondary" />
-
-                            </LinearLayout>
-
-                            <View
-                                android:layout_width="8dp"
-                                android:layout_height="8dp"
-                                android:background="@drawable/schedule_dot_red"
-                                android:layout_marginStart="12dp" />
-
-                        </LinearLayout>
-
-                        <!-- Available 11:30 - 17:00 -->
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical"
-                            android:padding="12dp"
-                            android:background="@drawable/schedule_item_background">
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="vertical">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Amit"
-                                    android:textSize="16sp"
-                                    android:textColor="@color/text_primary"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="11:30 - 17:00"
-                                    android:textSize="14sp"
-                                    android:textColor="@color/text_secondary" />
-
-                            </LinearLayout>
-
-                            <View
-                                android:layout_width="8dp"
-                                android:layout_height="8dp"
-                                android:background="@drawable/schedule_dot_red"
-                                android:layout_marginStart="12dp" />
-
-                        </LinearLayout>
+                        <View
+                            android:layout_width="0dp"
+                            android:layout_height="21dp"
+                            android:layout_weight="1"
+                            android:layout_marginHorizontal="2dp"
+                            android:background="@drawable/timeline_block_scheduled" />
 
                     </LinearLayout>
+
+                    <!-- Spacer for arrow alignment -->
+                    <View
+                        android:layout_width="24dp"
+                        android:layout_height="21dp"
+                        android:layout_marginStart="16dp" />
 
                 </LinearLayout>
 
-            </androidx.cardview.widget.CardView>
-
-
-
-        </LinearLayout>
-
-
-        <!-- Footer Section -->
-        <LinearLayout
-            android:id="@+id/footer_section"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-
-            <!-- Left Side - System Status -->
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="horizontal">
-
+                <!-- Date Navigation -->
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginEnd="24dp">
+                    android:gravity="center"
+                    android:layout_gravity="center">
 
-                    <View
-                        android:layout_width="8dp"
-                        android:layout_height="8dp"
-                        android:background="@drawable/status_dot_green"
-                        android:layout_marginEnd="8dp" />
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:src="@drawable/arrow_left" />
 
                     <TextView
+                        android:id="@+id/current_date_nav"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="System Online"
-                        android:textSize="14sp"
-                        android:textColor="@color/text_secondary" />
+                        android:text="Monday, 11 August"
+                        android:textColor="@color/white"
+                        android:textSize="24sp"
+                        android:fontFamily="@font/roboto"
+                        android:layout_marginHorizontal="16dp" />
+
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:src="@drawable/arrow_right" />
 
                 </LinearLayout>
-            </LinearLayout>
-
-            <!-- Right Side - Pod ID -->
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Pod ID: ALPHA-7-2F"
-                    android:textSize="14sp"
-                    android:textColor="@color/text_secondary"
-                    android:layout_marginEnd="12dp" />
-
-                <ImageView
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:src="@drawable/ic_settings"
-                    android:contentDescription="Settings"
-                    app:tint="@color/text_secondary"
-                    android:alpha="0.7" />
 
             </LinearLayout>
 
-        </LinearLayout>
-
-    </LinearLayout>
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+</RelativeLayout>

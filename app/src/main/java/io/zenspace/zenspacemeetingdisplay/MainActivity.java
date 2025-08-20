@@ -31,21 +31,30 @@ import org.json.JSONObject;
 import java.text.SimpleDateFormat;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import io.zenspace.zenspacemeetingdisplay.adapter.TimeSlotAdapter;
 import io.zenspace.zenspacemeetingdisplay.fcm.MessageEvent;
+import io.zenspace.zenspacemeetingdisplay.model.TimeSlot;
 import io.zenspace.zenspacemeetingdisplay.utils.CommonUtils;
 import io.zenspace.zenspacemeetingdisplay.utils.Preferences;
 
 public class MainActivity extends AppCompatActivity {
 
-    private TextView currentTime, meetingPodName, availabilityStatus, availabilityDuration;
+    private TextView currentTime, meetingPodName, availabilityStatus, availabilityDuration, textViewCapacity;
     private TextView currentDate;
     private TextView currentDateNav;
     private Handler timeHandler;
     private Runnable timeRunnable;
     private ImageView qrCode;
+    private RecyclerView timeSlotsRecycler;
+    private TimeSlotAdapter timeSlotAdapter;
 
     String TAG = "MainActivity";
 
@@ -70,6 +79,11 @@ public class MainActivity extends AppCompatActivity {
         availabilityStatus = findViewById(R.id.availability_status);
         availabilityDuration = findViewById(R.id.availability_duration);
         qrCode = findViewById(R.id.qr_code);
+        timeSlotsRecycler = findViewById(R.id.time_slots_recycler);
+        textViewCapacity = findViewById(R.id.textViewCapacity);
+
+        // Setup RecyclerView for time slots
+        setupTimeSlotsRecycler();
     }
     
     private void startTimeUpdates() {
@@ -167,6 +181,9 @@ public class MainActivity extends AppCompatActivity {
         startTimeUpdates();
 
         populateDataToScreen(imageUrl, jsonMessage);
+        
+        // Setup time slots with sample data
+        setupTimeSlots();
 
     }
 
@@ -193,8 +210,6 @@ public class MainActivity extends AppCompatActivity {
                     .into(imageView);
         }
 
-
-
         String bookingAppUrl = jsonMessage.optString("booking_app_url");
         qrCode.post(() -> {
             int width = qrCode.getWidth();
@@ -203,9 +218,25 @@ public class MainActivity extends AppCompatActivity {
             qrCode.setImageBitmap(CommonUtils.generateQRCode(bookingAppUrl, size));
         });
 
-        meetingPodName.setText(jsonMessage.optString("meeting_space_name"));
-        handleDisplayDataForEachState(jsonMessage);
+        String displayFields = jsonMessage.optString("display_fields")
+                .replace("[", "")
+                .replace("]", "");
 
+        meetingPodName.setText(jsonMessage.optString("meeting_space_name"));
+        textViewCapacity.setText(String.format("Capacity: %s People", jsonMessage.optString("capacity")));
+        handleDisplayDataForEachState(jsonMessage, displayFields);
+
+
+        hideTheDisabledFields(displayFields);
+
+    }
+
+    private void hideTheDisabledFields(String displayFields) {
+        if(!displayFields.isEmpty()){
+            if(!displayFields.contains("meetingRoom")){
+                meetingPodName.setVisibility(GONE);
+            }
+        }
     }
 
     private void handleRemoveDevice() {
@@ -215,7 +246,7 @@ public class MainActivity extends AppCompatActivity {
         finish();
     }
 
-    private void handleDisplayDataForEachState(JSONObject jsonMessage){
+    private void handleDisplayDataForEachState(JSONObject jsonMessage, String displayFields){
 
         switch (jsonMessage.optString("state")) {
             case "disabled":
@@ -228,11 +259,19 @@ public class MainActivity extends AppCompatActivity {
                 break;
             case "in-use":
                 findViewById(R.id.main).setBackgroundResource(R.drawable.background_yellow_overlay);
-                setFieldsData("In-Use Now", String.format("booked until %s by %s", formatToLocalTime(jsonMessage.optString("booked_until")), jsonMessage.optString("booked_by")));
+                if(displayFields.isEmpty() || displayFields.contains("bookedUntil")){
+                    setFieldsData("In-Use Now", String.format("booked until %s by %s", formatToLocalTime(jsonMessage.optString("booked_until")), jsonMessage.optString("booked_by")));
+                }else{
+                    availabilityDuration.setVisibility(GONE);
+                }
                 break;
             case "available":
                 findViewById(R.id.main).setBackgroundResource(R.drawable.background_green_overlay);
-                setFieldsData("Available", String.format("available until %s", formatToLocalTime(jsonMessage.optString("available_until"))));
+                if(displayFields.isEmpty() || displayFields.contains("availableUntil")){
+                    setFieldsData("Available", String.format("available until %s", formatToLocalTime(jsonMessage.optString("available_until"))));
+                }else{
+                    availabilityDuration.setVisibility(GONE);
+                }
                 break;
             case "not-assigned":
                 findViewById(R.id.main).setBackgroundResource(R.drawable.background_grey_overlay);
@@ -245,7 +284,15 @@ public class MainActivity extends AppCompatActivity {
                     findViewById(R.id.main).setBackgroundResource(R.drawable.background_red_overlay);
                 }else {
                     findViewById(R.id.main).setBackgroundResource(R.drawable.background_yellow_overlay);
-                    setFieldsData("Reserved", String.format("booked until %s by %s", formatToLocalTime(jsonMessage.optString("booked_until")), jsonMessage.optString("booked_by")));
+                    if(displayFields.isEmpty() || displayFields.contains("bookedUntil")){
+                        if(displayFields.isEmpty() || displayFields.contains("bookingName")) {
+                            setFieldsData("Reserved", String.format("booked until %s by %s", formatToLocalTime(jsonMessage.optString("booked_until")), jsonMessage.optString("booked_by")));
+                        }else {
+                            setFieldsData("Reserved", String.format("booked until %s", formatToLocalTime(jsonMessage.optString("booked_until"))));
+                        }
+                    }else{
+                        availabilityDuration.setVisibility(GONE);
+                    }
                 }
                 break;
             case "not-available":
@@ -254,16 +301,26 @@ public class MainActivity extends AppCompatActivity {
                 break;
             case "available-now":
                 findViewById(R.id.main).setBackgroundResource(R.drawable.background_green_overlay);
-                setFieldsData("Available Now", String.format("available until %s", formatToLocalTime(jsonMessage.optString("available_until"))));
+                if(displayFields.isEmpty() || displayFields.contains("availableUntil")){
+                    setFieldsData("Available Now", String.format("available until %s", formatToLocalTime(jsonMessage.optString("available_until"))));
+                }else{
+                    availabilityDuration.setVisibility(GONE);
+                }
                 break;
             case "available-at":
                 findViewById(R.id.main).setBackgroundResource(R.drawable.background_green_overlay);
-                setFieldsData("Available At", String.format("available until %s", formatToLocalTime(jsonMessage.optString("available_until"))));
+                if(displayFields.isEmpty() || displayFields.contains("availableUntil")){
+                    setFieldsData("Available At", String.format("available until %s", formatToLocalTime(jsonMessage.optString("available_until"))));
+                }else{
+                    availabilityDuration.setVisibility(GONE);
+                }
                 break;
         }
     }
 
     private void setFieldsData(String status, String subMessage){
+        availabilityStatus.setVisibility(VISIBLE);
+        availabilityDuration.setVisibility(VISIBLE);
         availabilityStatus.setText(status);
         availabilityDuration.setText(subMessage);
     }
@@ -280,6 +337,38 @@ public class MainActivity extends AppCompatActivity {
             return localTime.format(formatter);
         }
         return "";
+    }
+    
+    private void setupTimeSlotsRecycler() {
+        timeSlotsRecycler.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+        timeSlotAdapter = new TimeSlotAdapter(this, new ArrayList<>());
+        timeSlotsRecycler.setAdapter(timeSlotAdapter);
+    }
+    
+    private void setupTimeSlots() {
+        // Sample time slots data - replace with actual data from API
+        List<TimeSlot> timeSlots = new ArrayList<>();
+        timeSlots.add(new TimeSlot("Available", "9:00 AM", "9:30 AM"));
+        timeSlots.add(new TimeSlot("Busy", "9:30 AM", "10:00 AM"));
+        timeSlots.add(new TimeSlot("Busy", "10:00 AM", "10:30 AM"));
+        timeSlots.add(new TimeSlot("Available", "10:30 AM", "11:00 AM"));
+        timeSlots.add(new TimeSlot("Available", "11:00 AM", "11:30 AM"));
+        timeSlots.add(new TimeSlot("Busy", "11:30 AM", "12:00 PM"));
+        timeSlots.add(new TimeSlot("Available", "12:00 PM", "12:30 PM"));
+        timeSlots.add(new TimeSlot("Available", "12:30 PM", "1:00 PM"));
+        timeSlots.add(new TimeSlot("Busy", "1:00 PM", "1:30 PM"));
+        timeSlots.add(new TimeSlot("Busy", "1:30 PM", "2:00 PM"));
+        timeSlots.add(new TimeSlot("Available", "2:00 PM", "2:30 PM"));
+        timeSlots.add(new TimeSlot("Available", "2:30 PM", "3:00 PM"));
+        
+        timeSlotAdapter.updateTimeSlots(timeSlots);
+    }
+    
+    // Method to update time slots from API data
+    public void updateTimeSlots(List<TimeSlot> timeSlots) {
+        if (timeSlotAdapter != null) {
+            timeSlotAdapter.updateTimeSlots(timeSlots);
+        }
     }
 
 }

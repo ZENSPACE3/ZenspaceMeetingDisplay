@@ -61,6 +61,7 @@
                             android:fontFamily="@font/roboto" />
 
                         <TextView
+                            android:id="@+id/textViewCapacity"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/capacity_text"
@@ -207,176 +208,40 @@
                     android:background="@color/white"
                     android:layout_marginBottom="16dp" />
 
-                <!-- Time Slots Row -->
                 <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
+                    android:weightSum="20"
                     android:gravity="center_vertical"
-                    android:layout_marginBottom="21dp">
-
-                    <!-- Navigation Arrow Left -->
-                    <ImageView
-                        android:id="@+id/nav_left"
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/arrow_left"
-                        android:layout_marginEnd="16dp" />
-
-                    <!-- Time Slots -->
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="horizontal"
-                        android:gravity="center">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="9:00 AM"
-                            android:textColor="@color/white"
-                            android:textSize="12sp"
-                            android:gravity="center"
-                            android:fontFamily="@font/roboto" />
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="9:30 AM"
-                            android:textColor="@color/white"
-                            android:textSize="12sp"
-                            android:gravity="center"
-                            android:fontFamily="@font/roboto" />
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="10:00 AM"
-                            android:textColor="@color/white"
-                            android:textSize="12sp"
-                            android:gravity="center"
-                            android:fontFamily="@font/roboto" />
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="11:00 AM"
-                            android:textColor="@color/white"
-                            android:textSize="12sp"
-                            android:gravity="center"
-                            android:fontFamily="@font/roboto" />
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="11:30 AM"
-                            android:textColor="@color/white"
-                            android:textSize="12sp"
-                            android:gravity="center"
-                            android:fontFamily="@font/roboto" />
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="12:00 PM"
-                            android:textColor="@color/white"
-                            android:textSize="12sp"
-                            android:gravity="center"
-                            android:fontFamily="@font/roboto" />
-
-                    </LinearLayout>
+                    android:layout_gravity="center"
+                    android:layout_marginBottom="16dp"
+                    android:orientation="horizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
 
                     <!-- Navigation Arrow Right -->
                     <ImageView
+                        android:layout_weight="0.5"
+                        android:id="@+id/nav_left"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/arrow_left" />
+
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:layout_weight="19"
+                        android:id="@+id/time_slots_recycler"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:scrollbars="horizontal" />
+
+                    <ImageView
+                        android:layout_weight="0.5"
                         android:id="@+id/nav_right"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
-                        android:src="@drawable/arrow_right"
-                        android:layout_marginStart="16dp" />
+                        android:src="@drawable/arrow_right" />
 
                 </LinearLayout>
-
-                <!-- Status Blocks Row -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:layout_marginBottom="16dp">
-
-                    <!-- Spacer for arrow alignment -->
-                    <View
-                        android:layout_width="24dp"
-                        android:layout_height="21dp"
-                        android:layout_marginEnd="16dp" />
-
-                    <!-- Status Blocks -->
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="horizontal"
-                        android:gravity="center">
-
-                        <View
-                            android:layout_width="0dp"
-                            android:layout_height="21dp"
-                            android:layout_weight="1"
-                            android:layout_marginHorizontal="2dp"
-                            android:background="@drawable/timeline_block_available" />
-
-                        <View
-                            android:layout_width="0dp"
-                            android:layout_height="21dp"
-                            android:layout_weight="1"
-                            android:layout_marginHorizontal="2dp"
-                            android:background="@drawable/timeline_block_scheduled" />
-
-                        <View
-                            android:layout_width="0dp"
-                            android:layout_height="21dp"
-                            android:layout_weight="1"
-                            android:layout_marginHorizontal="2dp"
-                            android:background="@drawable/timeline_block_scheduled" />
-
-                        <View
-                            android:layout_width="0dp"
-                            android:layout_height="21dp"
-                            android:layout_weight="1"
-                            android:layout_marginHorizontal="2dp"
-                            android:background="@drawable/timeline_block_unavailable" />
-
-                        <View
-                            android:layout_width="0dp"
-                            android:layout_height="21dp"
-                            android:layout_weight="1"
-                            android:layout_marginHorizontal="2dp"
-                            android:background="@drawable/timeline_block_available" />
-
-                        <View
-                            android:layout_width="0dp"
-                            android:layout_height="21dp"
-                            android:layout_weight="1"
-                            android:layout_marginHorizontal="2dp"
-                            android:background="@drawable/timeline_block_scheduled" />
-
-                    </LinearLayout>
-
-                    <!-- Spacer for arrow alignment -->
-                    <View
-                        android:layout_width="24dp"
-                        android:layout_height="21dp"
-                        android:layout_marginStart="16dp" />
-
-                </LinearLayout>
-
                 <!-- Date Navigation -->
                 <LinearLayout
                     android:layout_width="wrap_content"

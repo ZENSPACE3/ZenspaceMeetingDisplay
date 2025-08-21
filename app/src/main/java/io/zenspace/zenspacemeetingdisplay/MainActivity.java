@@ -142,6 +142,14 @@ public class MainActivity extends AppCompatActivity {
         try{
         if(Preferences.DISPLAY_DATA.equals(event.getType())) {
             handleMessageEvent(event.getMessage());
+        }else  if(Preferences.KEY_ADMIN_CODES.equals(event.getType())) {
+            JSONObject jsonMessage = new JSONObject(event.getMessage());
+            //handle device not registered
+            String customerId = jsonMessage.optString("customer_id");
+            Log.i(TAG, "handleMessageEvent: "+customerId);
+            if(customerId.isEmpty() || "None".equalsIgnoreCase(customerId)){
+                handleRemoveDevice();
+            }
         }
         }catch (Exception  e){
             e.printStackTrace();
@@ -182,52 +190,59 @@ public class MainActivity extends AppCompatActivity {
 
         populateDataToScreen(imageUrl, jsonMessage);
         
-        // Setup time slots with sample data
-        setupTimeSlots();
+
 
     }
 
-    private void populateDataToScreen(String imageUrl, JSONObject jsonMessage) {
-        int orientation = getResources().getConfiguration().orientation;
+    private void populateDataToScreen(String imageUrl, JSONObject jsonMessage) throws JSONException {
 
-        if(!imageUrl.isEmpty() && orientation == Configuration.ORIENTATION_LANDSCAPE){
-            ImageView imageView = findViewById(R.id.imageViewBanner);
-            imageUrl = "https://zpcqtjhegmmsrlfldzen.supabase.co/storage/v1/object/public/meeting-space-videos/"+ imageUrl;
-            //load ad image
-            Glide.with(this)
-                    .load(imageUrl)
-                    .centerCrop()
-                    .into(imageView);
+        try {
+            int orientation = getResources().getConfiguration().orientation;
+
+            if (!imageUrl.isEmpty() && orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                ImageView imageView = findViewById(R.id.imageViewBanner);
+                //load ad image
+                Glide.with(this)
+                        .load(imageUrl)
+                        .centerCrop()
+                        .into(imageView);
+            }
+
+            String logo = jsonMessage.optString("logo");
+            if (!logo.isEmpty()) {
+                ImageView imageView = findViewById(R.id.logo);
+                //load ad image
+                Glide.with(this)
+                        .load(logo)
+                        .centerCrop()
+                        .into(imageView);
+            }
+
+            String bookingAppUrl = jsonMessage.optString("booking_app_url");
+            qrCode.post(() -> {
+                int width = qrCode.getWidth();
+                int height = qrCode.getHeight();
+                int size = Math.min(width, height); // square QR code
+                qrCode.setImageBitmap(CommonUtils.generateQRCode(bookingAppUrl, size));
+            });
+
+            String displayFields = jsonMessage.optString("display_fields")
+                    .replace("[", "")
+                    .replace("]", "");
+
+            meetingPodName.setText(jsonMessage.optString("meeting_space_name"));
+            textViewCapacity.setText(String.format("Capacity: %s People", jsonMessage.optString("capacity")));
+            // Setup time slots with actual data from JSON
+            setupTimeSlots();
+            updateTimeSlotsFromJson(jsonMessage);
+
+            handleDisplayDataForEachState(jsonMessage, displayFields);
+
+
+            hideTheDisabledFields(displayFields);
+        }catch (Exception e){
+            e.printStackTrace();
         }
-
-        String logo = jsonMessage.optString("logo");
-        if(!logo.isEmpty()){
-            ImageView imageView = findViewById(R.id.logo);
-            //load ad image
-            Glide.with(this)
-                    .load(logo)
-                    .centerCrop()
-                    .into(imageView);
-        }
-
-        String bookingAppUrl = jsonMessage.optString("booking_app_url");
-        qrCode.post(() -> {
-            int width = qrCode.getWidth();
-            int height = qrCode.getHeight();
-            int size = Math.min(width, height); // square QR code
-            qrCode.setImageBitmap(CommonUtils.generateQRCode(bookingAppUrl, size));
-        });
-
-        String displayFields = jsonMessage.optString("display_fields")
-                .replace("[", "")
-                .replace("]", "");
-
-        meetingPodName.setText(jsonMessage.optString("meeting_space_name"));
-        textViewCapacity.setText(String.format("Capacity: %s People", jsonMessage.optString("capacity")));
-        handleDisplayDataForEachState(jsonMessage, displayFields);
-
-
-        hideTheDisabledFields(displayFields);
 
     }
 
@@ -308,9 +323,9 @@ public class MainActivity extends AppCompatActivity {
                 }
                 break;
             case "available-at":
-                findViewById(R.id.main).setBackgroundResource(R.drawable.background_green_overlay);
+                findViewById(R.id.main).setBackgroundResource(R.drawable.background_red_overlay);
                 if(displayFields.isEmpty() || displayFields.contains("availableUntil")){
-                    setFieldsData("Available At", String.format("available until %s", formatToLocalTime(jsonMessage.optString("available_until"))));
+                    setFieldsData("Available At", String.format("%s", formatToLocalTime(jsonMessage.optString("booked_until"))));
                 }else{
                     availabilityDuration.setVisibility(GONE);
                 }
@@ -326,15 +341,19 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public static String formatToLocalTime(String isoDateTime) {
-        // Parse the ISO string with timezone
-        ZonedDateTime zonedDateTime = null;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            zonedDateTime = ZonedDateTime.parse(isoDateTime);
-            // Convert to device's default timezone
-            ZonedDateTime localTime = zonedDateTime.withZoneSameInstant(java.time.ZoneId.systemDefault());
-            // Format only the time (e.g., 9:30 AM)
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault());
-            return localTime.format(formatter);
+        try {
+            // Parse the ISO string with timezone
+            ZonedDateTime zonedDateTime = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                zonedDateTime = ZonedDateTime.parse(isoDateTime);
+                // Convert to device's default timezone
+                ZonedDateTime localTime = zonedDateTime.withZoneSameInstant(java.time.ZoneId.systemDefault());
+                // Format only the time (e.g., 9:30 AM)
+                DateTimeFormatter formatter = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault());
+                return localTime.format(formatter);
+            }
+        }catch (Exception e ){
+            e.printStackTrace();
         }
         return "";
     }
@@ -346,22 +365,95 @@ public class MainActivity extends AppCompatActivity {
     }
     
     private void setupTimeSlots() {
-        // Sample time slots data - replace with actual data from API
+        // This method will be called with actual API data
+        // For now, create empty list - will be populated by updateTimeSlotsFromJson
         List<TimeSlot> timeSlots = new ArrayList<>();
-        timeSlots.add(new TimeSlot("Available", "9:00 AM", "9:30 AM"));
-        timeSlots.add(new TimeSlot("Busy", "9:30 AM", "10:00 AM"));
-        timeSlots.add(new TimeSlot("Busy", "10:00 AM", "10:30 AM"));
-        timeSlots.add(new TimeSlot("Available", "10:30 AM", "11:00 AM"));
-        timeSlots.add(new TimeSlot("Available", "11:00 AM", "11:30 AM"));
-        timeSlots.add(new TimeSlot("Busy", "11:30 AM", "12:00 PM"));
-        timeSlots.add(new TimeSlot("Available", "12:00 PM", "12:30 PM"));
-        timeSlots.add(new TimeSlot("Available", "12:30 PM", "1:00 PM"));
-        timeSlots.add(new TimeSlot("Busy", "1:00 PM", "1:30 PM"));
-        timeSlots.add(new TimeSlot("Busy", "1:30 PM", "2:00 PM"));
-        timeSlots.add(new TimeSlot("Available", "2:00 PM", "2:30 PM"));
-        timeSlots.add(new TimeSlot("Available", "2:30 PM", "3:00 PM"));
-        
         timeSlotAdapter.updateTimeSlots(timeSlots);
+    }
+    
+    /**
+     * Updates time slots from JSON response data
+     * @param jsonMessage The JSON response containing today_bookings and day_availability
+     */
+    public void updateTimeSlotsFromJson(JSONObject jsonMessage) {
+        List<TimeSlot> timeSlots = new ArrayList<>();
+        
+        try {
+            Log.d(TAG, "Processing time slots from JSON data");
+            
+            // Process today_bookings (Busy slots)
+            if (jsonMessage.has("today_bookings")) {
+                org.json.JSONArray todayBookings = jsonMessage.getJSONArray("today_bookings");
+                Log.d(TAG, "Found " + todayBookings.length() + " today_bookings");
+                
+                for (int i = 0; i < todayBookings.length(); i++) {
+                    try {
+                        org.json.JSONObject booking = todayBookings.getJSONObject(i);
+                        String startTime = formatToLocalTime(booking.getString("start_datetime"));
+                        String endTime = formatToLocalTime(booking.getString("end_datetime"));
+                        
+                        if (!startTime.isEmpty() && !endTime.isEmpty()) {
+                            timeSlots.add(new TimeSlot("Busy", startTime, endTime));
+                            Log.d(TAG, "Added Busy slot: " + startTime + " - " + endTime);
+                        }
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error processing booking at index " + i + ": " + e.getMessage());
+                    }
+                }
+            }
+            
+            // Process day_availability (Available slots)
+            if (jsonMessage.has("day_availability")) {
+                org.json.JSONArray dayAvailability = jsonMessage.getJSONArray("day_availability");
+                Log.d(TAG, "Found " + dayAvailability.length() + " day_availability slots");
+                
+                for (int i = 0; i < dayAvailability.length(); i++) {
+                    try {
+                        org.json.JSONObject availability = dayAvailability.getJSONObject(i);
+                        String startTime = formatToLocalTime(availability.getString("start_date"));
+                        String endTime = formatToLocalTime(availability.getString("end_date"));
+                        
+                        if (!startTime.isEmpty() && !endTime.isEmpty()) {
+                            timeSlots.add(new TimeSlot("Available", startTime, endTime));
+                            Log.d(TAG, "Added Available slot: " + startTime + " - " + endTime);
+                        }
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error processing availability at index " + i + ": " + e.getMessage());
+                    }
+                }
+            }
+            
+            // Sort time slots by start time for better display
+            if (!timeSlots.isEmpty()) {
+                timeSlots.sort((slot1, slot2) -> {
+                    try {
+                        SimpleDateFormat sdf = new SimpleDateFormat("h:mm a", Locale.getDefault());
+                        Date time1 = sdf.parse(slot1.getTimeFrom());
+                        Date time2 = sdf.parse(slot2.getTimeFrom());
+                        return time1.compareTo(time2);
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error sorting time slots: " + e.getMessage());
+                        return 0;
+                    }
+                });
+                
+                Log.d(TAG, "Total time slots processed: " + timeSlots.size());
+            } else {
+                Log.w(TAG, "No time slots found in JSON data");
+            }
+            
+            // Update the adapter with the processed time slots
+            if (timeSlotAdapter != null) {
+                timeSlotAdapter.updateTimeSlots(timeSlots);
+                Log.d(TAG, "Time slots updated in adapter");
+            } else {
+                Log.e(TAG, "TimeSlotAdapter is null, cannot update time slots");
+            }
+            
+        } catch (Exception e) {
+            Log.e(TAG, "Error processing time slots from JSON: " + e.getMessage());
+            e.printStackTrace();
+        }
     }
     
     // Method to update time slots from API data

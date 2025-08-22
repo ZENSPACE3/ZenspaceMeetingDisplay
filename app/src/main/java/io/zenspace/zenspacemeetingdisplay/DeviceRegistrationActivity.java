@@ -40,7 +40,7 @@ import retrofit2.Response;
 
 public class DeviceRegistrationActivity extends AppCompatActivity {
 
-    private EditText[] otpEditTexts = new EditText[6];
+    private EditText et;
     private TextView verifyButton;
     
     private ProgressBar progressBar;
@@ -54,10 +54,7 @@ public class DeviceRegistrationActivity extends AppCompatActivity {
         
         // Initialize views
         initializeViews();
-        
-        // Setup OTP input handling
-        setupOTPInputHandling();
-        
+
         // Setup verify button click listener
         setupVerifyButton();
         
@@ -79,79 +76,13 @@ public class DeviceRegistrationActivity extends AppCompatActivity {
     
     private void initializeViews() {
         progressBar = findViewById(R.id.progress_bar);
-        // Initialize OTP EditTexts
-        otpEditTexts[0] = findViewById(R.id.otp_1);
-        otpEditTexts[1] = findViewById(R.id.otp_2);
-        otpEditTexts[2] = findViewById(R.id.otp_3);
-        otpEditTexts[3] = findViewById(R.id.otp_4);
-        otpEditTexts[4] = findViewById(R.id.otp_5);
-        otpEditTexts[5] = findViewById(R.id.otp_6);
-        
+        et = findViewById(R.id.et);
+
         // Initialize verify button
         verifyButton = findViewById(R.id.verify_button);
     }
     
-    private void setupOTPInputHandling() {
-        for (int i = 0; i < otpEditTexts.length; i++) {
-            final int currentIndex = i;
-            EditText currentEditText = otpEditTexts[i];
-            
-            // Set input type to allow alphanumeric characters
-            currentEditText.setInputType(android.text.InputType.TYPE_CLASS_TEXT | 
-                                       android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
-            
-            // Add text change listener for auto-focus
-            currentEditText.addTextChangedListener(new TextWatcher() {
-                @Override
-                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
 
-                @Override
-                public void onTextChanged(CharSequence s, int start, int before, int count) {
-                    if (s.length() == 1) {
-                        // Move to next EditText if there is one
-                        if (currentIndex < otpEditTexts.length - 1) {
-                            otpEditTexts[currentIndex + 1].requestFocus();
-                        } else {
-                            // Last EditText, hide keyboard
-                            currentEditText.clearFocus();
-                        }
-                    }
-                }
-
-                @Override
-                public void afterTextChanged(Editable s) {}
-            });
-            
-            // Handle backspace to move to previous EditText
-            currentEditText.setOnKeyListener((v, keyCode, event) -> {
-                if (keyCode == KeyEvent.KEYCODE_DEL && event.getAction() == KeyEvent.ACTION_DOWN) {
-                    if (currentEditText.getText().length() == 0 && currentIndex > 0) {
-                        // Move to previous EditText
-                        otpEditTexts[currentIndex - 1].requestFocus();
-                        return true;
-                    }
-                }
-                return false;
-            });
-            
-            // Handle IME action for last EditText
-            if (i == otpEditTexts.length - 1) {
-                currentEditText.setImeOptions(EditorInfo.IME_ACTION_DONE);
-                currentEditText.setOnEditorActionListener((v, actionId, event) -> {
-                    if (actionId == EditorInfo.IME_ACTION_DONE) {
-                        // Verify OTP when done
-                        verifyOTP();
-                        return true;
-                    }
-                    return false;
-                });
-            }
-        }
-        
-        // Set focus to first EditText
-        otpEditTexts[0].requestFocus();
-    }
-    
     private void setupVerifyButton() {
         verifyButton.setOnClickListener(v -> {
             verifyOTP();
@@ -159,12 +90,7 @@ public class DeviceRegistrationActivity extends AppCompatActivity {
     }
     
     private void verifyOTP() {
-        StringBuilder otp = new StringBuilder();
-        for (EditText editText : otpEditTexts) {
-            otp.append(editText.getText().toString());
-        }
-        
-        String otpString = otp.toString();
+        String otpString = et.getText().toString();
         if (otpString.length() == 6) {
             verifyCustomer(otpString);
         } else {

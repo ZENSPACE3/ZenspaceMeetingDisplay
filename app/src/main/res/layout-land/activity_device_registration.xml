@@ -50,92 +50,19 @@
             android:layout_marginBottom="30dp"
             android:maxWidth="300dp" />
 
-        <!-- OTP Input Fields -->
-        <LinearLayout
-            android:id="@+id/otp_container"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="32dp">
+        <EditText
+            android:id="@+id/et"
+            android:layout_width="350dp"
+            android:layout_height="55dp"
+            android:background="@drawable/otp_input_box"
+            android:gravity="center"
+            android:maxLength="6"
+            android:textSize="43sp"
+            android:textStyle="bold"
+            android:fontFamily="@font/roboto"
+            android:layout_marginBottom="32dp"/>
 
-            <EditText
-                android:id="@+id/otp_1"
-                android:layout_width="55dp"
-                android:layout_height="55dp"
-                android:background="@drawable/otp_input_box"
-                android:gravity="center"
-                android:inputType="number"
-                android:maxLength="1"
-                android:textSize="20sp"
-                android:textStyle="bold"
-                android:fontFamily="@font/roboto"
-                android:layout_marginEnd="8dp" />
 
-            <EditText
-                android:id="@+id/otp_2"
-                android:layout_width="55dp"
-                android:layout_height="55dp"
-                android:background="@drawable/otp_input_box"
-                android:gravity="center"
-                android:inputType="number"
-                android:maxLength="1"
-                android:textSize="20sp"
-                android:textStyle="bold"
-                android:fontFamily="@font/roboto"
-                android:layout_marginEnd="8dp" />
-
-            <EditText
-                android:id="@+id/otp_3"
-                android:layout_width="55dp"
-                android:layout_height="55dp"
-                android:background="@drawable/otp_input_box"
-                android:gravity="center"
-                android:inputType="number"
-                android:maxLength="1"
-                android:textSize="20sp"
-                android:textStyle="bold"
-                android:fontFamily="@font/roboto"
-                android:layout_marginEnd="8dp" />
-
-            <EditText
-                android:id="@+id/otp_4"
-                android:layout_width="55dp"
-                android:layout_height="55dp"
-                android:background="@drawable/otp_input_box"
-                android:gravity="center"
-                android:inputType="number"
-                android:maxLength="1"
-                android:textSize="20sp"
-                android:textStyle="bold"
-                android:fontFamily="@font/roboto"
-                android:layout_marginEnd="8dp" />
-
-            <EditText
-                android:id="@+id/otp_5"
-                android:layout_width="55dp"
-                android:layout_height="55dp"
-                android:background="@drawable/otp_input_box"
-                android:gravity="center"
-                android:inputType="number"
-                android:maxLength="1"
-                android:textSize="20sp"
-                android:textStyle="bold"
-                android:fontFamily="@font/roboto"
-                android:layout_marginEnd="8dp" />
-
-            <EditText
-                android:id="@+id/otp_6"
-                android:layout_width="55dp"
-                android:layout_height="55dp"
-                android:background="@drawable/otp_input_box"
-                android:gravity="center"
-                android:inputType="number"
-                android:maxLength="1"
-                android:textSize="20sp"
-                android:textStyle="bold"
-                android:fontFamily="@font/roboto" />
-
-        </LinearLayout>
 
         <!-- Verify Button -->
         <TextView

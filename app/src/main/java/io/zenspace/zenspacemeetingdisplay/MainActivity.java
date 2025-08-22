@@ -200,6 +200,7 @@ public class MainActivity extends AppCompatActivity {
             int orientation = getResources().getConfiguration().orientation;
 
             if (!imageUrl.isEmpty() && orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                imageUrl = imageUrl.contains("https")?imageUrl:"https://zpcqtjhegmmsrlfldzen.supabase.co/storage/v1/object/public/meeting-space-videos/"+imageUrl;
                 ImageView imageView = findViewById(R.id.imageViewBanner);
                 //load ad image
                 Glide.with(this)
@@ -222,8 +223,8 @@ public class MainActivity extends AppCompatActivity {
             qrCode.post(() -> {
                 int width = qrCode.getWidth();
                 int height = qrCode.getHeight();
-                int size = Math.min(width, height); // square QR code
-                qrCode.setImageBitmap(CommonUtils.generateQRCode(bookingAppUrl, size));
+                int size = (int)(Math.min(width, height) * 1.2); // square QR code
+                qrCode.setImageBitmap(CommonUtils.generateQRCode(bookingAppUrl, 1000));
             });
 
             String displayFields = jsonMessage.optString("display_fields")
@@ -255,6 +256,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void handleRemoveDevice() {
+        Preferences.clearPreferenceKey(this, Preferences.DISPLAY_DATA);
         Preferences.clearPreference(this);
         Intent intent = new Intent(MainActivity.this, SplashScreenActivity.class);
         startActivity(intent);
@@ -323,9 +325,9 @@ public class MainActivity extends AppCompatActivity {
                 }
                 break;
             case "available-at":
-                findViewById(R.id.main).setBackgroundResource(R.drawable.background_red_overlay);
+                findViewById(R.id.main).setBackgroundResource(R.drawable.background_green_overlay);
                 if(displayFields.isEmpty() || displayFields.contains("availableUntil")){
-                    setFieldsData("Available At", String.format("%s", formatToLocalTime(jsonMessage.optString("booked_until"))));
+                    setFieldsData("Available At", String.format("%s", formatToLocalTime(jsonMessage.optString("next_available_time"))));
                 }else{
                     availabilityDuration.setVisibility(GONE);
                 }

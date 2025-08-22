@@ -157,8 +157,6 @@
                             android:layout_width="180dp"
                             android:layout_height="180dp"
                             android:background="@color/white"
-                            android:padding="16dp"
-                            android:src="@drawable/qr"
                             android:scaleType="fitCenter" />
 
                         <LinearLayout

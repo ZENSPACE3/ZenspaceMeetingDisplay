@@ -62,8 +62,17 @@
             android:indeterminate="true"
             android:indeterminateTint="@android:color/white"
             style="?android:attr/progressBarStyleLarge"/>
-
-
-
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/versionText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_alignParentBottom="true"
+        android:layout_centerHorizontal="true"
+        android:layout_marginBottom="10dp"
+        android:gravity="center"
+        android:textSize="16sp"
+        android:textColor="@color/white"
+        android:text="@string/version"/>
 </RelativeLayout>

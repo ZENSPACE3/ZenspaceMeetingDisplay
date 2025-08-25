@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CountDownTimer;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -32,6 +33,7 @@ import java.text.SimpleDateFormat;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -40,10 +42,16 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import io.zenspace.zenspacemeetingdisplay.adapter.TimeSlotAdapter;
+import io.zenspace.zenspacemeetingdisplay.api.APIClient;
+import io.zenspace.zenspacemeetingdisplay.api.APIInterface;
 import io.zenspace.zenspacemeetingdisplay.fcm.MessageEvent;
+import io.zenspace.zenspacemeetingdisplay.model.MeetingSpaceStatusRequest;
 import io.zenspace.zenspacemeetingdisplay.model.TimeSlot;
 import io.zenspace.zenspacemeetingdisplay.utils.CommonUtils;
 import io.zenspace.zenspacemeetingdisplay.utils.Preferences;
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -57,6 +65,10 @@ public class MainActivity extends AppCompatActivity {
     private TimeSlotAdapter timeSlotAdapter;
 
     String TAG = "MainActivity";
+    
+    // CountDownTimer for scheduled status updates
+    private CountDownTimer statusUpdateTimer05;
+    private CountDownTimer statusUpdateTimer35;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -69,6 +81,9 @@ public class MainActivity extends AppCompatActivity {
         } catch (JSONException e) {
             e.printStackTrace();
         }
+        
+        // Setup scheduled status updates
+        startScheduledStatusUpdates();
     }
     
     private void initializeViews() {
@@ -122,6 +137,9 @@ public class MainActivity extends AppCompatActivity {
         if (timeHandler != null && timeRunnable != null) {
             timeHandler.removeCallbacks(timeRunnable);
         }
+        
+        // Cancel scheduled status update timers
+        cancelScheduledUpdates();
     }
 
     @Override
@@ -142,6 +160,7 @@ public class MainActivity extends AppCompatActivity {
         try{
         if(Preferences.DISPLAY_DATA.equals(event.getType())) {
             handleMessageEvent(event.getMessage());
+            triggerStatusUpdate();
         }else  if(Preferences.KEY_ADMIN_CODES.equals(event.getType())) {
             JSONObject jsonMessage = new JSONObject(event.getMessage());
             //handle device not registered
@@ -275,11 +294,16 @@ public class MainActivity extends AppCompatActivity {
                 setFieldsData("In-Service Now", String.format("in service until %s", formatToLocalTime(jsonMessage.optString("available_until"))));
                 break;
             case "in-use":
-                findViewById(R.id.main).setBackgroundResource(R.drawable.background_yellow_overlay);
-                if(displayFields.isEmpty() || displayFields.contains("bookedUntil")){
-                    setFieldsData("In-Use Now", String.format("booked until %s by %s", formatToLocalTime(jsonMessage.optString("booked_until")), jsonMessage.optString("booked_by")));
-                }else{
-                    availabilityDuration.setVisibility(GONE);
+                if("Admin".equalsIgnoreCase(jsonMessage.optString("booked_by"))){
+                    setFieldsData("In-Maintenance Now", String.format("in service until %s", formatToLocalTime(jsonMessage.optString("available_until"))));
+                    findViewById(R.id.main).setBackgroundResource(R.drawable.background_red_overlay);
+                }else {
+                    findViewById(R.id.main).setBackgroundResource(R.drawable.background_yellow_overlay);
+                    if(displayFields.isEmpty() || displayFields.contains("bookedUntil")){
+                        setFieldsData("In-Use Now", String.format("booked until %s by %s", formatToLocalTime(jsonMessage.optString("booked_until")), jsonMessage.optString("booked_by")));
+                    }else{
+                        availabilityDuration.setVisibility(GONE);
+                    }
                 }
                 break;
             case "available":
@@ -297,7 +321,7 @@ public class MainActivity extends AppCompatActivity {
             case "reserved":
                 //in service case
                 if("Admin".equalsIgnoreCase(jsonMessage.optString("booked_by"))){
-                    setFieldsData("In-Service Now", String.format("in service until %s", formatToLocalTime(jsonMessage.optString("available_until"))));
+                    setFieldsData("In-Maintenance Now", String.format("in service until %s", formatToLocalTime(jsonMessage.optString("available_until"))));
                     findViewById(R.id.main).setBackgroundResource(R.drawable.background_red_overlay);
                 }else {
                     findViewById(R.id.main).setBackgroundResource(R.drawable.background_yellow_overlay);
@@ -463,6 +487,144 @@ public class MainActivity extends AppCompatActivity {
         if (timeSlotAdapter != null) {
             timeSlotAdapter.updateTimeSlots(timeSlots);
         }
+    }
+
+    private void postMeetingSpaceStatus() {
+        try {
+            String displayData = Preferences.get(this, Preferences.DISPLAY_DATA);
+            JSONObject stateMsg = new JSONObject(displayData);
+            String meetingSpaceId = stateMsg.optString("id");
+
+            if (meetingSpaceId.isEmpty()) {
+                Log.e(TAG, "Meeting space ID (Android ID) is null or empty");
+                return;
+            }
+
+            if (displayData == null || displayData.isEmpty()) {
+                Log.w(TAG, "Display data is null or empty, skipping update");
+                return;
+            }
+
+            MeetingSpaceStatusRequest request = new MeetingSpaceStatusRequest(meetingSpaceId, stateMsg);
+            // Print the JSON data being sent
+            Log.i(TAG, "=== MEETING SPACE STATUS REQUEST ===");
+            Log.i(TAG, "Meeting Space ID: " + meetingSpaceId);
+            Log.i(TAG, "State Message JSON: " + stateMsg.toString());
+            Log.i(TAG, "=====================================");
+
+            APIInterface apiService = APIClient.getClient().create(APIInterface.class);
+
+            Call<Void> call = apiService.updateMeetingSpaceStatus(request);
+            call.enqueue(new Callback<Void>() {
+                @Override
+                public void onResponse(Call<Void> call, Response<Void> response) {
+                    if (response.isSuccessful()) {
+                        Log.i(TAG, "Meeting space status posted successfully for device: " + meetingSpaceId);
+                    } else {
+                        Log.e(TAG, "Meeting space status update failed with response code: " + response.code());
+                        if (response.errorBody() != null) {
+
+                            Log.e(TAG, "Error body: " + response.errorBody().toString());
+                        }
+                    }
+                }
+
+                @Override
+                public void onFailure(Call<Void> call, Throwable t) {
+                    Log.e(TAG, "Meeting space status API call failed: " + t.getMessage());
+                }
+            });
+        } catch (Exception e) {
+            Log.e(TAG, "Error parsing display data as JSON: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * Manually trigger status update (for testing purposes)
+     */
+    public void triggerStatusUpdate() {
+        Log.i(TAG, "Manually triggering status update");
+        postMeetingSpaceStatus();
+    }
+
+    private void startScheduledStatusUpdates() {
+        // Start timer for XX:05
+        startStatusUpdateTimer(5, true);
+        
+        // Start timer for XX:35
+        startStatusUpdateTimer(35, false);
+        
+        Log.i(TAG, "Started scheduled status updates for XX:05 and XX:35 every hour");
+    }
+    
+    private void startStatusUpdateTimer(int targetMinute, boolean isTimer05) {
+        long delayMillis = calculateDelayToNextMinute(targetMinute);
+        
+        CountDownTimer timer = new CountDownTimer(delayMillis, 1000) {
+            @Override
+            public void onTick(long millisUntilFinished) {
+                // Optional: Log countdown progress
+                if (millisUntilFinished % 60000 == 0) { // Log every minute
+                    long minutesLeft = millisUntilFinished / 60000;
+                    Log.d(TAG, "Status update timer XX:" + String.format("%02d", targetMinute) + " - " + minutesLeft + " minutes remaining");
+                }
+            }
+            
+            @Override
+            public void onFinish() {
+                Log.i(TAG, "Status update timer XX:" + String.format("%02d", targetMinute) + " finished - triggering update");
+                postMeetingSpaceStatus();
+                
+                // Restart timer for next hour
+                startStatusUpdateTimer(targetMinute, isTimer05);
+            }
+        };
+        
+        // Store reference to timer
+        if (isTimer05) {
+            statusUpdateTimer05 = timer;
+        } else {
+            statusUpdateTimer35 = timer;
+        }
+        
+        timer.start();
+        
+        // Calculate and log next trigger time
+        Calendar nextTrigger = Calendar.getInstance();
+        nextTrigger.add(Calendar.MILLISECOND, (int) delayMillis);
+        Log.i(TAG, "Started status update timer for XX:" + String.format("%02d", targetMinute) + 
+              " - Next trigger: " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(nextTrigger.getTime()));
+    }
+    
+    private long calculateDelayToNextMinute(int targetMinute) {
+        Calendar now = Calendar.getInstance();
+        Calendar target = Calendar.getInstance();
+        
+        // Set target minute
+        target.set(Calendar.MINUTE, targetMinute);
+        target.set(Calendar.SECOND, 0);
+        target.set(Calendar.MILLISECOND, 0);
+        
+        // If target time has passed for this hour, schedule for next hour
+        if (target.getTimeInMillis() <= now.getTimeInMillis()) {
+            target.add(Calendar.HOUR, 1);
+        }
+        
+        return target.getTimeInMillis() - now.getTimeInMillis();
+    }
+    
+    private void cancelScheduledUpdates() {
+        if (statusUpdateTimer05 != null) {
+            statusUpdateTimer05.cancel();
+            statusUpdateTimer05 = null;
+        }
+        
+        if (statusUpdateTimer35 != null) {
+            statusUpdateTimer35.cancel();
+            statusUpdateTimer35 = null;
+        }
+        
+        Log.i(TAG, "Cancelled scheduled status updates");
     }
 
 }

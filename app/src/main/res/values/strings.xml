@@ -49,4 +49,5 @@
     <string name="grant_permission">Grant Permission</string>
     <string name="exit_app">Exit App</string>
     <string name="version">V1.6</string>
+    <string name="powered_by_zenspace">Powered by ZenSpace</string>
 </resources>

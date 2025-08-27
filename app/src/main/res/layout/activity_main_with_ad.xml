@@ -40,10 +40,9 @@
                 android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/meeting_pod_name"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/meeting_pod_name"
+                    android:text="@string/powered_by_zenspace"
                     android:textColor="@color/white"
                     android:textSize="30sp"
                     android:textStyle="bold"
@@ -112,12 +111,23 @@
         android:padding="30dp">
 
         <TextView
+            android:id="@+id/meeting_pod_name"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/meeting_pod_name"
+            android:textColor="@color/white"
+            android:textSize="70sp"
+            android:textStyle="bold"
+            android:fontFamily="@font/roboto"
+            android:layout_marginBottom="16dp"/>
+
+        <TextView
             android:id="@+id/availability_status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/available_now"
             android:textColor="@color/white"
-            android:textSize="90sp"
+            android:textSize="50sp"
             android:textStyle="bold"
             android:fontFamily="@font/roboto"
             android:layout_marginBottom="16dp" />
@@ -128,7 +138,7 @@
             android:layout_height="wrap_content"
             android:text="@string/available_until"
             android:textColor="@color/white"
-            android:textSize="40sp"
+            android:textSize="35sp"
             android:fontFamily="@font/roboto" />
 
 

@@ -11,11 +11,13 @@ import android.os.CountDownTimer;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -35,6 +37,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 
@@ -69,6 +72,15 @@ public class MainActivity extends AppCompatActivity {
     // CountDownTimer for scheduled status updates
     private CountDownTimer statusUpdateTimer05;
     private CountDownTimer statusUpdateTimer35;
+    
+    // Display data logs tracking
+    private static final int MAX_LOG_ENTRIES = 10;
+    private LinkedList<DisplayDataLog> displayDataLogs = new LinkedList<>();
+    
+    // Logo click tracking
+    private int logoClickCount = 0;
+    private long lastLogoClickTime = 0;
+    private static final long LOGO_CLICK_TIMEOUT = 2000; // 2 seconds timeout
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -99,6 +111,41 @@ public class MainActivity extends AppCompatActivity {
 
         // Setup RecyclerView for time slots
         setupTimeSlotsRecycler();
+        
+        // Setup logo click listener
+        setupLogoClickListener();
+    }
+    
+    private void setupLogoClickListener() {
+        ImageView logo = findViewById(R.id.logo);
+        if (logo != null) {
+            logo.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    handleLogoClick();
+                }
+            });
+        }
+    }
+    
+    private void handleLogoClick() {
+        long currentTime = System.currentTimeMillis();
+        
+        // Reset click count if too much time has passed
+        if (currentTime - lastLogoClickTime > LOGO_CLICK_TIMEOUT) {
+            logoClickCount = 0;
+        }
+        
+        logoClickCount++;
+        lastLogoClickTime = currentTime;
+        
+        Log.d(TAG, "Logo clicked. Count: " + logoClickCount);
+        
+        // Check if 3 clicks detected
+        if (logoClickCount >= 3) {
+            logoClickCount = 0; // Reset count
+            showDisplayDataLogsDialog();
+        }
     }
     
     private void startTimeUpdates() {
@@ -177,6 +224,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void handleMessageEvent(String message) throws JSONException {
+        // Save display data log before processing
+        saveDisplayDataLog(message);
+        
         JSONObject jsonMessage = new JSONObject(message);
 
         String imageUrl = jsonMessage.optString("display_device_screensaver_url");
@@ -289,13 +339,13 @@ public class MainActivity extends AppCompatActivity {
                 findViewById(R.id.main).setBackgroundResource(R.drawable.background_grey_overlay);
                 setFieldsData("Disabled", "Temporarily unavailable — \nback as soon as possible");
                 break;
-            case "in-service":
+            case "in-maintenance":
                 findViewById(R.id.main).setBackgroundResource(R.drawable.background_red_overlay);
-                setFieldsData("In-Service Now", String.format("in service until %s", formatToLocalTime(jsonMessage.optString("available_until"))));
+                setFieldsData("In-Maintenance Now", String.format("in service until %s", formatToLocalTime(jsonMessage.optString("booked_until"))));
                 break;
             case "in-use":
                 if("Admin".equalsIgnoreCase(jsonMessage.optString("booked_by"))){
-                    setFieldsData("In-Maintenance Now", String.format("in service until %s", formatToLocalTime(jsonMessage.optString("available_until"))));
+                    setFieldsData("In-Maintenance Now", String.format("in service until %s", formatToLocalTime(jsonMessage.optString("booked_until"))));
                     findViewById(R.id.main).setBackgroundResource(R.drawable.background_red_overlay);
                 }else {
                     findViewById(R.id.main).setBackgroundResource(R.drawable.background_yellow_overlay);
@@ -321,7 +371,7 @@ public class MainActivity extends AppCompatActivity {
             case "reserved":
                 //in service case
                 if("Admin".equalsIgnoreCase(jsonMessage.optString("booked_by"))){
-                    setFieldsData("In-Maintenance Now", String.format("in service until %s", formatToLocalTime(jsonMessage.optString("available_until"))));
+                    setFieldsData("In-Maintenance Now", String.format("in service until %s", formatToLocalTime(jsonMessage.optString("booked_until"))));
                     findViewById(R.id.main).setBackgroundResource(R.drawable.background_red_overlay);
                 }else {
                     findViewById(R.id.main).setBackgroundResource(R.drawable.background_yellow_overlay);
@@ -332,6 +382,7 @@ public class MainActivity extends AppCompatActivity {
                             setFieldsData("Reserved", String.format("booked until %s", formatToLocalTime(jsonMessage.optString("booked_until"))));
                         }
                     }else{
+                        setFieldsData("Reserved","");
                         availabilityDuration.setVisibility(GONE);
                     }
                 }
@@ -546,6 +597,162 @@ public class MainActivity extends AppCompatActivity {
         Log.i(TAG, "Manually triggering status update");
         postMeetingSpaceStatus();
     }
+    
+    /**
+     * Save display data to logs
+     */
+    private void saveDisplayDataLog(String displayData) {
+        try {
+            JSONObject jsonData = new JSONObject(displayData);
+            String meetingSpaceName = jsonData.optString("meeting_space_name", "Unknown");
+            String state = jsonData.optString("state", "Unknown");
+            
+            DisplayDataLog log = new DisplayDataLog(
+                meetingSpaceName,
+                state,
+                displayData,
+                new Date()
+            );
+            
+            // Add to the beginning of the list (most recent first)
+            displayDataLogs.addFirst(log);
+            
+            // Keep only the last MAX_LOG_ENTRIES
+            while (displayDataLogs.size() > MAX_LOG_ENTRIES) {
+                displayDataLogs.removeLast();
+            }
+            
+            Log.i(TAG, "Saved display data log. Total logs: " + displayDataLogs.size());
+            
+        } catch (JSONException e) {
+            Log.e(TAG, "Error parsing display data for logging: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * Show display data logs in a popup dialog
+     * Latest logs are shown first (most recent at the top)
+     */
+    private void showDisplayDataLogsDialog() {
+        if (displayDataLogs.isEmpty()) {
+            Toast.makeText(this, "No display data logs available", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        StringBuilder logText = new StringBuilder();
+        SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
+        
+        // Display logs in order (latest first since we use addFirst() when adding)
+        for (int i = 0; i < displayDataLogs.size(); i++) {
+            DisplayDataLog log = displayDataLogs.get(i);
+            logText.append("=== Log Entry ").append(i + 1).append(" (Latest First) ===\n");
+            logText.append("Time: ").append(dateFormat.format(log.getTimestamp())).append("\n");
+            logText.append("Meeting Space: ").append(log.getMeetingSpaceName()).append("\n");
+            logText.append("State: ").append(log.getState()).append("\n");
+            logText.append("Data:\n").append(formatJsonData(log.getDisplayData())).append("\n\n");
+        }
+        
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Display Data Logs (Latest " + displayDataLogs.size() + " entries - Newest First)")
+               .setMessage(logText.toString())
+               .setPositiveButton("Close", null)
+               .setNegativeButton("Clear Logs", (dialog, which) -> {
+                   displayDataLogs.clear();
+                   Toast.makeText(MainActivity.this, "Logs cleared", Toast.LENGTH_SHORT).show();
+               });
+        
+        AlertDialog dialog = builder.create();
+        dialog.show();
+    }
+    
+    /**
+     * Format JSON data for better readability
+     */
+    private String formatJsonData(String jsonString) {
+        try {
+            JSONObject jsonObject = new JSONObject(jsonString);
+            return formatJsonObject(jsonObject, 0);
+        } catch (JSONException e) {
+            Log.e(TAG, "Error formatting JSON: " + e.getMessage());
+            return jsonString; // Return original string if formatting fails
+        }
+    }
+    
+    /**
+     * Recursively format JSON object with proper indentation
+     */
+    private String formatJsonObject(JSONObject jsonObject, int indentLevel) throws JSONException {
+        StringBuilder formatted = new StringBuilder();
+        String indent = "  ".repeat(indentLevel);
+        
+        formatted.append("{\n");
+        
+        // Use Iterator to get keys instead of getNames()
+        java.util.Iterator<String> keys = jsonObject.keys();
+        boolean first = true;
+        
+        while (keys.hasNext()) {
+            String key = keys.next();
+            Object value = jsonObject.get(key);
+            
+            if (!first) {
+                formatted.append(",\n");
+            }
+            first = false;
+            
+            formatted.append(indent).append("  \"").append(key).append("\": ");
+            
+            if (value instanceof JSONObject) {
+                formatted.append(formatJsonObject((JSONObject) value, indentLevel + 1));
+            } else if (value instanceof org.json.JSONArray) {
+                formatted.append(formatJsonArray((org.json.JSONArray) value, indentLevel + 1));
+            } else if (value instanceof String) {
+                formatted.append("\"").append(value).append("\"");
+            } else if (value == JSONObject.NULL) {
+                formatted.append("null");
+            } else {
+                formatted.append(value);
+            }
+        }
+        
+        formatted.append("\n").append(indent).append("}");
+        return formatted.toString();
+    }
+    
+    /**
+     * Format JSON array with proper indentation
+     */
+    private String formatJsonArray(org.json.JSONArray jsonArray, int indentLevel) throws JSONException {
+        StringBuilder formatted = new StringBuilder();
+        String indent = "  ".repeat(indentLevel);
+        
+        formatted.append("[\n");
+        
+        for (int i = 0; i < jsonArray.length(); i++) {
+            Object value = jsonArray.get(i);
+            
+            if (i > 0) {
+                formatted.append(",\n");
+            }
+            
+            formatted.append(indent).append("  ");
+            
+            if (value instanceof JSONObject) {
+                formatted.append(formatJsonObject((JSONObject) value, indentLevel + 1));
+            } else if (value instanceof org.json.JSONArray) {
+                formatted.append(formatJsonArray((org.json.JSONArray) value, indentLevel + 1));
+            } else if (value instanceof String) {
+                formatted.append("\"").append(value).append("\"");
+            } else if (value == JSONObject.NULL) {
+                formatted.append("null");
+            } else {
+                formatted.append(value);
+            }
+        }
+        
+        formatted.append("\n").append(indent).append("]");
+        return formatted.toString();
+    }
 
     private void startScheduledStatusUpdates() {
         // Start timer for XX:05
@@ -625,6 +832,39 @@ public class MainActivity extends AppCompatActivity {
         }
         
         Log.i(TAG, "Cancelled scheduled status updates");
+    }
+    
+    /**
+     * Data class to store display data logs
+     */
+    private static class DisplayDataLog {
+        private final String meetingSpaceName;
+        private final String state;
+        private final String displayData;
+        private final Date timestamp;
+        
+        public DisplayDataLog(String meetingSpaceName, String state, String displayData, Date timestamp) {
+            this.meetingSpaceName = meetingSpaceName;
+            this.state = state;
+            this.displayData = displayData;
+            this.timestamp = timestamp;
+        }
+        
+        public String getMeetingSpaceName() {
+            return meetingSpaceName;
+        }
+        
+        public String getState() {
+            return state;
+        }
+        
+        public String getDisplayData() {
+            return displayData;
+        }
+        
+        public Date getTimestamp() {
+            return timestamp;
+        }
     }
 
 }

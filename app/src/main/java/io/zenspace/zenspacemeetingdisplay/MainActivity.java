@@ -10,8 +10,10 @@ import android.os.Bundle;
 import android.os.CountDownTimer;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.util.Log;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -69,6 +71,9 @@ public class MainActivity extends AppCompatActivity {
 
     String TAG = "MainActivity";
     
+    // Wake lock to keep screen always on
+    private PowerManager.WakeLock wakeLock;
+    
     // CountDownTimer for scheduled status updates
     private CountDownTimer statusUpdateTimer05;
     private CountDownTimer statusUpdateTimer35;
@@ -85,6 +90,10 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        
+        // Enable full screen mode
+        enableFullScreenMode();
+        
         EdgeToEdge.enable(this);
 
         String displayData = Preferences.get(MainActivity.this, Preferences.DISPLAY_DATA);
@@ -96,6 +105,82 @@ public class MainActivity extends AppCompatActivity {
         
         // Setup scheduled status updates
         startScheduledStatusUpdates();
+    }
+    
+    /**
+     * Enable full screen mode with immersive experience
+     */
+    private void enableFullScreenMode() {
+        // Hide the status bar and navigation bar
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // For Android 11 (API level 30) and above
+            getWindow().setDecorFitsSystemWindows(false);
+        } else {
+            // For older versions
+            getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            );
+        }
+        
+        // Keep screen on with multiple methods for maximum reliability
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        
+        // Acquire wake lock to keep screen always on
+        acquireWakeLock();
+        
+        // Hide action bar if present
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().hide();
+        }
+        
+        Log.d(TAG, "Full screen mode enabled with wake lock");
+    }
+    
+    /**
+     * Acquire wake lock to keep screen always on
+     */
+    private void acquireWakeLock() {
+        try {
+            PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
+            if (powerManager != null) {
+                wakeLock = powerManager.newWakeLock(
+                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                    "ZenSpaceMeetingDisplay::ScreenAlwaysOn"
+                );
+                wakeLock.acquire();
+                Log.d(TAG, "Wake lock acquired - screen will stay on");
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to acquire wake lock: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * Release wake lock when activity is destroyed
+     */
+    private void releaseWakeLock() {
+        if (wakeLock != null && wakeLock.isHeld()) {
+            wakeLock.release();
+            wakeLock = null;
+            Log.d(TAG, "Wake lock released");
+        }
+    }
+    
+    /**
+     * Handle system UI visibility changes to maintain full screen mode
+     */
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            // Re-enable full screen mode when window gains focus
+            enableFullScreenMode();
+        }
     }
     
     private void initializeViews() {
@@ -187,6 +272,9 @@ public class MainActivity extends AppCompatActivity {
         
         // Cancel scheduled status update timers
         cancelScheduledUpdates();
+        
+        // Release wake lock
+        releaseWakeLock();
     }
 
     @Override

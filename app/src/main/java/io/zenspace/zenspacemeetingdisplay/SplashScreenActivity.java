@@ -12,7 +12,10 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.Settings;
+import android.view.View;
+import android.view.WindowManager;
 import android.view.animation.Animation;
 import android.view.animation.AnimationUtils;
 import android.widget.ImageView;
@@ -41,12 +44,19 @@ public class SplashScreenActivity extends AppCompatActivity {
     private boolean isInternetAvailable = false;
     private boolean isNotificationPermissionGranted = false;
     
+    // Wake lock to keep screen always on
+    private PowerManager.WakeLock wakeLock;
+    
     // Permission launcher for notification permission
     private ActivityResultLauncher<String> notificationPermissionLauncher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        
+        // Enable full screen mode
+        enableFullScreenMode();
+        
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_splash_screen);
         
@@ -68,6 +78,78 @@ public class SplashScreenActivity extends AppCompatActivity {
         
         // Check permissions and internet connection
         checkPermissionsAndConnection();
+    }
+    
+    /**
+     * Enable full screen mode with immersive experience
+     */
+    private void enableFullScreenMode() {
+        // Hide the status bar and navigation bar
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // For Android 11 (API level 30) and above
+            getWindow().setDecorFitsSystemWindows(false);
+        } else {
+            // For older versions
+            getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            );
+        }
+        
+        // Keep screen on with multiple methods for maximum reliability
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        
+        // Acquire wake lock to keep screen always on
+        acquireWakeLock();
+        
+        // Hide action bar if present
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().hide();
+        }
+    }
+    
+    /**
+     * Acquire wake lock to keep screen always on
+     */
+    private void acquireWakeLock() {
+        try {
+            PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
+            if (powerManager != null) {
+                wakeLock = powerManager.newWakeLock(
+                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                    "ZenSpaceMeetingDisplay::SplashScreenAlwaysOn"
+                );
+                wakeLock.acquire();
+            }
+        } catch (Exception e) {
+            // Log error if needed
+        }
+    }
+    
+    /**
+     * Release wake lock when activity is destroyed
+     */
+    private void releaseWakeLock() {
+        if (wakeLock != null && wakeLock.isHeld()) {
+            wakeLock.release();
+            wakeLock = null;
+        }
+    }
+    
+    /**
+     * Handle system UI visibility changes to maintain full screen mode
+     */
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            // Re-enable full screen mode when window gains focus
+            enableFullScreenMode();
+        }
     }
     
     private void startSplashAnimations() {
@@ -262,5 +344,12 @@ public class SplashScreenActivity extends AppCompatActivity {
         startActivity(intent);
         finish();
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+    }
+    
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        // Release wake lock
+        releaseWakeLock();
     }
 }

@@ -1,7 +1,10 @@
 package io.zenspace.zenspacemeetingdisplay;
 
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
+import android.view.WindowManager;
 import android.widget.TextView;
 
 import androidx.activity.EdgeToEdge;
@@ -23,6 +26,10 @@ public class DeviceRegistration2Activity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        
+        // Enable full screen mode
+        enableFullScreenMode();
+        
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_device_registration2);
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
@@ -35,6 +42,47 @@ public class DeviceRegistration2Activity extends AppCompatActivity {
         TextView textViewOtp = findViewById(R.id.otp);
         textViewOtp.setText(registrationCode);
         EventBus.getDefault().register(this);
+    }
+    
+    /**
+     * Enable full screen mode with immersive experience
+     */
+    private void enableFullScreenMode() {
+        // Hide the status bar and navigation bar
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // For Android 11 (API level 30) and above
+            getWindow().setDecorFitsSystemWindows(false);
+        } else {
+            // For older versions
+            getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            );
+        }
+        
+        // Keep screen on
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        
+        // Hide action bar if present
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().hide();
+        }
+    }
+    
+    /**
+     * Handle system UI visibility changes to maintain full screen mode
+     */
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            // Re-enable full screen mode when window gains focus
+            enableFullScreenMode();
+        }
     }
 
     @Override

@@ -4,4 +4,12 @@
         <!-- Customize your dark theme here. -->
         <!-- <item name="colorPrimary">@color/my_dark_primary</item> -->
     </style>
+    
+    <!-- Full screen theme for MainActivity (night mode) -->
+    <style name="Theme.ZenspaceMeetingDisplay.NoActionBar" parent="Base.Theme.ZenspaceMeetingDisplay">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
 </resources>

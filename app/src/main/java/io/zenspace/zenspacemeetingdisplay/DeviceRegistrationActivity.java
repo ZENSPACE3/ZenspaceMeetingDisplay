@@ -12,6 +12,7 @@ import android.text.TextWatcher;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.ProgressBar;
@@ -49,6 +50,10 @@ public class DeviceRegistrationActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        
+        // Enable full screen mode
+        enableFullScreenMode();
+        
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_device_registration);
         
@@ -72,6 +77,47 @@ public class DeviceRegistrationActivity extends AppCompatActivity {
             finish();
         }
 
+    }
+    
+    /**
+     * Enable full screen mode with immersive experience
+     */
+    private void enableFullScreenMode() {
+        // Hide the status bar and navigation bar
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            // For Android 11 (API level 30) and above
+            getWindow().setDecorFitsSystemWindows(false);
+        } else {
+            // For older versions
+            getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            );
+        }
+        
+        // Keep screen on
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        
+        // Hide action bar if present
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().hide();
+        }
+    }
+    
+    /**
+     * Handle system UI visibility changes to maintain full screen mode
+     */
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            // Re-enable full screen mode when window gains focus
+            enableFullScreenMode();
+        }
     }
     
     private void initializeViews() {

@@ -6,4 +6,12 @@
     </style>
 
     <style name="Theme.ZenspaceMeetingDisplay" parent="Base.Theme.ZenspaceMeetingDisplay" />
+    
+    <!-- Full screen theme for MainActivity -->
+    <style name="Theme.ZenspaceMeetingDisplay.NoActionBar" parent="Base.Theme.ZenspaceMeetingDisplay">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
 </resources>

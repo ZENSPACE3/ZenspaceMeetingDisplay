@@ -11,12 +11,15 @@ import android.os.CountDownTimer;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.view.LayoutInflater;
+import android.view.ViewGroup;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AlertDialog;
@@ -74,6 +77,9 @@ public class MainActivity extends AppCompatActivity {
     // Wake lock to keep screen always on
     private PowerManager.WakeLock wakeLock;
     
+    // App pinning state
+    private boolean isAppPinned = false;
+    
     // CountDownTimer for scheduled status updates
     private CountDownTimer statusUpdateTimer05;
     private CountDownTimer statusUpdateTimer35;
@@ -105,6 +111,11 @@ public class MainActivity extends AppCompatActivity {
         
         // Setup scheduled status updates
         startScheduledStatusUpdates();
+        
+        // Enable app pinning after a short delay
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            enableAppPinning();
+        }, 2000); // 2 second delay to allow app to fully load
     }
     
     /**
@@ -172,6 +183,305 @@ public class MainActivity extends AppCompatActivity {
     }
     
     /**
+     * Enable app pinning
+     */
+    private void enableAppPinning() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+                // Check if we have permission to draw over other apps
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    if (!Settings.canDrawOverlays(this)) {
+                        // Request permission
+                        requestOverlayPermission();
+                        return;
+                    }
+                }
+                
+                // Start app pinning
+                startLockTask();
+                isAppPinned = true;
+                Log.d(TAG, "Kiosk mode enabled");
+                Toast.makeText(this, "Kiosk mode enabled - Cannot switch apps", Toast.LENGTH_SHORT).show();
+            } else {
+                Log.w(TAG, "App pinning not supported on this Android version");
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error enabling app pinning: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * Disable app pinning
+     */
+    private void disableAppPinning() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+                stopLockTask();
+                isAppPinned = false;
+                Log.d(TAG, "Kiosk mode disabled");
+                Toast.makeText(this, "Kiosk mode disabled", Toast.LENGTH_SHORT).show();
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error disabling app pinning: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * Request overlay permission for app pinning
+     */
+    private void requestOverlayPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
+            intent.setData(android.net.Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+            
+            // Try to enable pinning again after permission is granted
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                if (Settings.canDrawOverlays(this)) {
+                    enableAppPinning();
+                }
+            }, 1000);
+        }
+    }
+    
+    
+    /**
+     * Show main settings dialog with options
+     */
+    private void showMainSettingsDialog() {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Settings");
+        builder.setMessage("Choose an option:");
+        
+        // Kiosk Mode toggle option
+        String kioskModeText = isAppPinned ? "Disable Kiosk Mode" : "Enable Kiosk Mode";
+        builder.setPositiveButton(kioskModeText, (dialog, which) -> {
+            if (isAppPinned) {
+                disableAppPinning();
+            } else {
+                enableAppPinning();
+            }
+        });
+        
+        // View Logs option
+        builder.setNeutralButton("View Logs", (dialog, which) -> {
+            showDisplayDataLogsDialog();
+        });
+        
+        // Cancel option
+        builder.setNegativeButton("Cancel", null);
+        
+        AlertDialog dialog = builder.create();
+        dialog.show();
+    }
+    
+    /**
+     * Show PIN entry dialog to exit kiosk mode
+     */
+    private void showExitPinningDialog() {
+        showPinDialog("Exit Kiosk Mode", "Enter 4-digit PIN", () -> {
+            disableAppPinning();
+        }, this::isValidExitPassword);
+    }
+    
+    /**
+     * Show PIN entry dialog for admin settings access
+     */
+    private void showAdminPinDialog() {
+        showPinDialog("Admin Settings", "Enter 4-digit PIN", () -> {
+            showMainSettingsDialog();
+        }, this::isValidAdminPassword);
+    }
+    
+    /**
+     * Generic PIN entry dialog
+     */
+    private void showPinDialog(String title, String subtitle, Runnable onSuccess, java.util.function.Function<String, Boolean> validator) {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setCancelable(false);
+        
+        // Inflate custom layout
+        View dialogView = LayoutInflater.from(this).inflate(R.layout.pin_entry_dialog, null);
+        builder.setView(dialogView);
+        
+        AlertDialog dialog = builder.create();
+        
+        // Update title and subtitle
+        TextView titleView = dialogView.findViewById(R.id.pin_title);
+        TextView subtitleView = dialogView.findViewById(R.id.pin_subtitle);
+        if (titleView != null) titleView.setText(title);
+        if (subtitleView != null) subtitleView.setText(subtitle);
+        
+        // Set up close button
+        dialogView.findViewById(R.id.btn_close).setOnClickListener(v -> {
+            dialog.dismiss();
+        });
+        
+        // Initialize PIN entry components
+        View pinDot1 = dialogView.findViewById(R.id.pin_dot_1);
+        View pinDot2 = dialogView.findViewById(R.id.pin_dot_2);
+        View pinDot3 = dialogView.findViewById(R.id.pin_dot_3);
+        View pinDot4 = dialogView.findViewById(R.id.pin_dot_4);
+        TextView errorText = dialogView.findViewById(R.id.txt_error);
+        
+        View[] pinDots = {pinDot1, pinDot2, pinDot3, pinDot4};
+        
+        // PIN entry state
+        final StringBuilder pinBuilder = new StringBuilder();
+        
+        // Update PIN dots display
+        Runnable updatePinDots = () -> {
+            for (int i = 0; i < 4; i++) {
+                if (i < pinBuilder.length()) {
+                    pinDots[i].setBackgroundResource(R.drawable.pin_dot_filled);
+                } else {
+                    pinDots[i].setBackgroundResource(R.drawable.pin_dot_empty);
+                }
+            }
+        };
+        
+        // Validate PIN when 4 digits are entered
+        Runnable validatePin = () -> {
+            if (pinBuilder.length() == 4) {
+                String pin = pinBuilder.toString();
+                if (validator.apply(pin)) {
+                    dialog.dismiss();
+                    onSuccess.run();
+                } else {
+                    // Show error and reset PIN
+                    errorText.setVisibility(View.VISIBLE);
+                    errorText.setText("Incorrect PIN");
+                    pinBuilder.setLength(0);
+                    updatePinDots.run();
+                    
+                    // Hide error after 2 seconds
+                    new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                        errorText.setVisibility(View.GONE);
+                    }, 2000);
+                }
+            }
+        };
+        
+        // Set up number button click listeners
+        int[] buttonIds = {
+            R.id.btn_0, R.id.btn_1, R.id.btn_2, R.id.btn_3, R.id.btn_4,
+            R.id.btn_5, R.id.btn_6, R.id.btn_7, R.id.btn_8, R.id.btn_9
+        };
+        
+        for (int i = 0; i < buttonIds.length; i++) {
+            final int digit = i;
+            dialogView.findViewById(buttonIds[i]).setOnClickListener(v -> {
+                if (pinBuilder.length() < 4) {
+                    pinBuilder.append(digit);
+                    updatePinDots.run();
+                    validatePin.run();
+                }
+            });
+        }
+        
+        // Clear button
+        dialogView.findViewById(R.id.btn_clear).setOnClickListener(v -> {
+            pinBuilder.setLength(0);
+            updatePinDots.run();
+            errorText.setVisibility(View.GONE);
+        });
+        
+        // Backspace button
+        dialogView.findViewById(R.id.btn_backspace).setOnClickListener(v -> {
+            if (pinBuilder.length() > 0) {
+                pinBuilder.setLength(pinBuilder.length() - 1);
+                updatePinDots.run();
+                errorText.setVisibility(View.GONE);
+            }
+        });
+        
+        // Initialize dots
+        updatePinDots.run();
+        
+        dialog.show();
+    }
+    
+    /**
+     * Validate admin password for settings access
+     */
+    private boolean isValidAdminPassword(String enteredPassword) {
+        // Check master admin password
+        if ("0000".equals(enteredPassword)) {
+            Log.d(TAG, "Master admin password accepted");
+            return true;
+        }
+        
+        // Check default admin password
+        if ("1234".equals(enteredPassword)) {
+            Log.d(TAG, "Default admin password accepted");
+            return true;
+        }
+        
+        // Check admin codes from preferences
+        String adminCodes = Preferences.get(this, Preferences.KEY_ADMIN_CODES);
+        if (!adminCodes.isEmpty()) {
+            String[] codes = adminCodes.replace("[","")
+                    .replace("]","")
+                    .replace("\"","")
+                    .split(",");
+            for (String code : codes) {
+                String trimmedCode = code.trim();
+                if (trimmedCode.equals(enteredPassword)) {
+                    Log.d(TAG, "Admin code accepted for settings: " + trimmedCode);
+                    return true;
+                }
+            }
+        }
+        
+        Log.d(TAG, "Invalid admin password/code entered: " + enteredPassword);
+        return false;
+    }
+    
+    /**
+     * Validate exit password
+     */
+    private boolean isValidExitPassword(String enteredPassword) {
+
+        // Check default password
+        if ("7777".equals(enteredPassword)) {
+            Log.d(TAG, "Default password accepted");
+            return true;
+        }
+
+        // Check admin codes from preferences
+        String adminCodes = Preferences.get(this, Preferences.KEY_ADMIN_CODES);
+        if (!adminCodes.isEmpty()) {
+            String[] codes = adminCodes.replace("[","")
+                    .replace("]","")
+                    .replace("\"","")
+                    .split(",");
+            for (String code : codes) {
+                String trimmedCode = code.trim();
+                if (trimmedCode.equals(enteredPassword)) {
+                    Log.d(TAG, "Admin code accepted: " + trimmedCode);
+                    return true;
+                }
+            }
+        }
+        
+        Log.d(TAG, "Invalid password/code entered: " + enteredPassword);
+        return false;
+    }
+    
+    /**
+     * Handle back button press
+     */
+    @Override
+    public void onBackPressed() {
+        if (isAppPinned) {
+            // In kiosk mode, show password dialog instead of exiting
+            showExitPinningDialog();
+        } else {
+            super.onBackPressed();
+        }
+    }
+    
+    /**
      * Handle system UI visibility changes to maintain full screen mode
      */
     @Override
@@ -229,7 +539,9 @@ public class MainActivity extends AppCompatActivity {
         // Check if 3 clicks detected
         if (logoClickCount >= 3) {
             logoClickCount = 0; // Reset count
-            showDisplayDataLogsDialog();
+            
+            // Show PIN dialog for admin settings access
+            showAdminPinDialog();
         }
     }
     

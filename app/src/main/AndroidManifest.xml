@@ -11,6 +11,9 @@
     
     <!-- Wake Lock Permission to keep screen always on -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    
+    <!-- App Pinning Permission -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application
         android:allowBackup="true"
@@ -40,17 +43,14 @@
         <activity
             android:name=".DeviceRegistration2Activity"
             android:exported="false"
-            android:screenOrientation="landscape"
             android:theme="@style/Theme.ZenspaceMeetingDisplay.NoActionBar" />
         <activity
             android:name=".DeviceRegistrationActivity"
             android:exported="false"
-            android:screenOrientation="landscape"
             android:theme="@style/Theme.ZenspaceMeetingDisplay.NoActionBar" />
         <activity
             android:name=".SplashScreenActivity"
             android:exported="true"
-            android:screenOrientation="landscape"
             android:theme="@style/Theme.ZenspaceMeetingDisplay.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -61,7 +61,6 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:screenOrientation="landscape"
             android:theme="@style/Theme.ZenspaceMeetingDisplay.NoActionBar">
         </activity>
 

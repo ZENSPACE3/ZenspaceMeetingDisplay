@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 
 public class Preferences {
 
+    public static final String SCREENSHOT = "SCREENSHOT";
     private static final String APP_PREF = "iMobilityPreference";
     private static SharedPreferences sp;
     public static String KEY_ADMIN_CODES = "KEY_ADMIN_CODES";

@@ -196,7 +196,7 @@ public class DeviceRegistrationActivity extends AppCompatActivity {
         String device_type ="android_without_lock";
         Log.i(TAG, "ANDROID DEVICE ID:- " + deviceId + " " + "CUSTOMER ID:- " + customerId + " " + "FCM TOKEN:- " + gcmToken);
         Preferences.save(DeviceRegistrationActivity.this, Preferences.CUSTOMER_ID, customerId);
-        Preferences.save(DeviceRegistrationActivity.this, Preferences.KEY_FCM_TOKEN, gcmToken);
+        Preferences.save(DeviceRegistrationActivity.this, Preferences.  KEY_FCM_TOKEN, gcmToken);
         APIInterface apiService = APIClient.getClient().create(APIInterface.class);
         CreateDeviceRequest request = new CreateDeviceRequest(deviceId, customerId, device_type, gcmToken);
         Call<CreateDeviceResponse> call = apiService.createDevice(request);

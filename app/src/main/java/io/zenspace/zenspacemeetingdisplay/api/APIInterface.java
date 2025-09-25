@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import io.zenspace.zenspacemeetingdisplay.model.CreateDeviceRequest;
 import io.zenspace.zenspacemeetingdisplay.model.CreateDeviceResponse;
 import io.zenspace.zenspacemeetingdisplay.model.MeetingSpaceStatusRequest;
+import io.zenspace.zenspacemeetingdisplay.model.ScreenshotRequest;
 import io.zenspace.zenspacemeetingdisplay.model.VerifyCustomerRequest;
 import io.zenspace.zenspacemeetingdisplay.model.VerifyCustomerResponse;
 import retrofit2.Call;
@@ -30,4 +31,8 @@ public interface APIInterface {
     @Headers("Content-Type: application/json")
     @POST("meetingspace/meeting_space_status")
     Call<Void> updateMeetingSpaceStatus(@Body MeetingSpaceStatusRequest request);
+
+    @POST("meetingspace/meeting_space_screenshot_upload")
+    Call<Void> uploadScreenshot(@Header("token") String token,@Body ScreenshotRequest request);
+
 }

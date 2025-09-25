@@ -3,8 +3,11 @@ package io.zenspace.zenspacemeetingdisplay;
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
+import android.annotation.SuppressLint;
+import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.CountDownTimer;
@@ -22,6 +25,7 @@ import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
 import androidx.activity.EdgeToEdge;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
@@ -36,6 +40,9 @@ import org.greenrobot.eventbus.ThreadMode;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -54,6 +61,7 @@ import io.zenspace.zenspacemeetingdisplay.api.APIClient;
 import io.zenspace.zenspacemeetingdisplay.api.APIInterface;
 import io.zenspace.zenspacemeetingdisplay.fcm.MessageEvent;
 import io.zenspace.zenspacemeetingdisplay.model.MeetingSpaceStatusRequest;
+import io.zenspace.zenspacemeetingdisplay.model.ScreenshotRequest;
 import io.zenspace.zenspacemeetingdisplay.model.TimeSlot;
 import io.zenspace.zenspacemeetingdisplay.utils.CommonUtils;
 import io.zenspace.zenspacemeetingdisplay.utils.Preferences;
@@ -113,9 +121,7 @@ public class MainActivity extends AppCompatActivity {
         startScheduledStatusUpdates();
         
         // Enable app pinning after a short delay
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            enableAppPinning();
-        }, 2000); // 2 second delay to allow app to fully load
+        new Handler(Looper.getMainLooper()).postDelayed(this::enableAppPinning, 2000); // 2 second delay to allow app to fully load
     }
     
     /**
@@ -471,6 +477,7 @@ public class MainActivity extends AppCompatActivity {
     /**
      * Handle back button press
      */
+    @SuppressLint("GestureBackNavigation")
     @Override
     public void onBackPressed() {
         if (isAppPinned) {
@@ -605,23 +612,52 @@ public class MainActivity extends AppCompatActivity {
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onMessageEvent(MessageEvent event) {
         try{
-        if(Preferences.DISPLAY_DATA.equals(event.getType())) {
-            handleMessageEvent(event.getMessage());
-            triggerStatusUpdate();
-        }else  if(Preferences.KEY_ADMIN_CODES.equals(event.getType())) {
-            JSONObject jsonMessage = new JSONObject(event.getMessage());
-            //handle device not registered
-            String customerId = jsonMessage.optString("customer_id");
-            Log.i(TAG, "handleMessageEvent: "+customerId);
-            if(customerId.isEmpty() || "None".equalsIgnoreCase(customerId)){
-                handleRemoveDevice();
+            if(Preferences.DISPLAY_DATA.equals(event.getType())) {
+                handleMessageEvent(event.getMessage());
+                triggerStatusUpdate();
+            }else  if(Preferences.KEY_ADMIN_CODES.equals(event.getType())) {
+                JSONObject jsonMessage = new JSONObject(event.getMessage());
+                //handle device not registered
+                String customerId = jsonMessage.optString("customer_id");
+                Log.i(TAG, "handleMessageEvent: "+customerId);
+                if(customerId.isEmpty() || "None".equalsIgnoreCase(customerId)){
+                    handleRemoveDevice();
+                }
+            }else  if(Preferences.SCREENSHOT.equals(event.getType())) {
+                captureScreenShotAndUpload();
             }
-        }
         }catch (Exception  e){
             e.printStackTrace();
             Toast.makeText(this, "Internal server error!", Toast.LENGTH_SHORT).show();
         }
     }
+
+    private void captureScreenShotAndUpload() throws JSONException {
+        Toast.makeText(this, "Screenshot request received.", Toast.LENGTH_SHORT).show();
+        View rootView = getWindow().getDecorView().getRootView();
+        Bitmap screenshot = CommonUtils.getScreenshotFromView(rootView);
+        String base64Image = CommonUtils.convertBitmapToBase64(screenshot);
+        String displayData = Preferences.get(this, Preferences.DISPLAY_DATA);
+        JSONObject stateMsg = new JSONObject(displayData);
+        String meetingSpaceId = stateMsg.optString("device_id");
+        ScreenshotRequest request = new ScreenshotRequest(meetingSpaceId, base64Image);
+        String token = Preferences.get(MainActivity.this, Preferences.KEY_FCM_TOKEN);
+        APIInterface apiService = APIClient.getClient().create(APIInterface.class);
+        Call<Void> call = apiService.uploadScreenshot(token, request);
+        call.enqueue(new retrofit2.Callback<Void>() {
+            @Override
+            public void onResponse(@NonNull Call<Void> call, @NonNull retrofit2.Response<Void> response) {
+                Toast.makeText(MainActivity.this, "Screenshot uploaded successfully!", Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void onFailure(Call<Void> call, Throwable t) {
+                Toast.makeText(MainActivity.this, "Error uploading screenshot: "+t.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
+
+    }
+
 
     private void handleMessageEvent(String message) throws JSONException {
         // Save display data log before processing

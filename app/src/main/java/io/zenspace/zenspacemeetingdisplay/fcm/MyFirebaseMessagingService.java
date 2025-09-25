@@ -43,7 +43,11 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
                     String codes = jsonMessage.optString("admin_codes");
                     Preferences.save(this,Preferences.KEY_ADMIN_CODES,codes);
                     EventBus.getDefault().post(new MessageEvent(Preferences.KEY_ADMIN_CODES,zdataString));
+                }else if ("screenshot".equalsIgnoreCase(title)) {
+                    String zdataString = remoteMessage.getData().get("zdata");
+                    EventBus.getDefault().post(new MessageEvent(Preferences.SCREENSHOT, zdataString));
                 }
+
             } catch (Exception e) {
                 Log.d(TAG, "Message received: BODY" + e.getMessage());
             }

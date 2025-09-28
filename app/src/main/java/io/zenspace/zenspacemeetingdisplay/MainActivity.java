@@ -92,6 +92,10 @@ public class MainActivity extends AppCompatActivity {
     private CountDownTimer statusUpdateTimer05;
     private CountDownTimer statusUpdateTimer35;
     
+    // Screen keep-alive mechanism
+    private Handler screenKeepAliveHandler;
+    private Runnable screenKeepAliveRunnable;
+    
     // Display data logs tracking
     private static final int MAX_LOG_ENTRIES = 10;
     private LinkedList<DisplayDataLog> displayDataLogs = new LinkedList<>();
@@ -122,6 +126,9 @@ public class MainActivity extends AppCompatActivity {
         
         // Enable app pinning after a short delay
         new Handler(Looper.getMainLooper()).postDelayed(this::enableAppPinning, 2000); // 2 second delay to allow app to fully load
+        
+        // Start screen keep-alive mechanism
+        startScreenKeepAlive();
     }
     
     /**
@@ -163,10 +170,14 @@ public class MainActivity extends AppCompatActivity {
      */
     private void acquireWakeLock() {
         try {
+            // Release existing wake lock if any
+            releaseWakeLock();
+            
             PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
             if (powerManager != null) {
+                // Use PARTIAL_WAKE_LOCK with SCREEN_BRIGHT_WAKE_LOCK for better screen control
                 wakeLock = powerManager.newWakeLock(
-                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                    PowerManager.PARTIAL_WAKE_LOCK | PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
                     "ZenSpaceMeetingDisplay::ScreenAlwaysOn"
                 );
                 wakeLock.acquire();
@@ -224,11 +235,100 @@ public class MainActivity extends AppCompatActivity {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
                 stopLockTask();
                 isAppPinned = false;
-                Log.d(TAG, "Kiosk mode disabled");
-                Toast.makeText(this, "Kiosk mode disabled", Toast.LENGTH_SHORT).show();
+                
+                // Keep screen on even after exiting kiosk mode
+                // Re-acquire wake lock to prevent screen from locking
+                acquireWakeLock();
+                
+                // Additional screen-on mechanisms
+                keepScreenOnAfterKioskExit();
+                
+                Log.d(TAG, "Kiosk mode disabled - screen will remain on");
+                Toast.makeText(this, "Kiosk mode disabled - screen will remain on", Toast.LENGTH_SHORT).show();
             }
         } catch (Exception e) {
             Log.e(TAG, "Error disabling app pinning: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * Additional mechanisms to keep screen on after exiting kiosk mode
+     */
+    private void keepScreenOnAfterKioskExit() {
+        try {
+            // Re-enable full screen mode to maintain screen control
+            enableFullScreenMode();
+            
+            // Ensure window flags are set to keep screen on
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED);
+            
+            // Force screen to stay on
+            getWindow().getDecorView().setKeepScreenOn(true);
+            
+            // Restart screen keep-alive mechanism
+            startScreenKeepAlive();
+            
+            Log.d(TAG, "Additional screen-on mechanisms applied");
+        } catch (Exception e) {
+            Log.e(TAG, "Error applying screen-on mechanisms: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * Start screen keep-alive mechanism to prevent screen from locking
+     */
+    private void startScreenKeepAlive() {
+        try {
+            // Stop existing keep-alive if running
+            stopScreenKeepAlive();
+            
+            screenKeepAliveHandler = new Handler(Looper.getMainLooper());
+            screenKeepAliveRunnable = new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        // Ensure screen stays on
+                        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                        getWindow().getDecorView().setKeepScreenOn(true);
+                        
+                        // Re-acquire wake lock if needed
+                        if (wakeLock == null || !wakeLock.isHeld()) {
+                            acquireWakeLock();
+                        }
+                        
+                        // Schedule next keep-alive check in 30 seconds
+                        screenKeepAliveHandler.postDelayed(this, 30000);
+                        
+                        Log.d(TAG, "Screen keep-alive check completed");
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error in screen keep-alive: " + e.getMessage());
+                    }
+                }
+            };
+            
+            // Start the keep-alive mechanism
+            screenKeepAliveHandler.post(screenKeepAliveRunnable);
+            Log.d(TAG, "Screen keep-alive mechanism started");
+        } catch (Exception e) {
+            Log.e(TAG, "Error starting screen keep-alive: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * Stop screen keep-alive mechanism
+     */
+    private void stopScreenKeepAlive() {
+        try {
+            if (screenKeepAliveHandler != null && screenKeepAliveRunnable != null) {
+                screenKeepAliveHandler.removeCallbacks(screenKeepAliveRunnable);
+                screenKeepAliveHandler = null;
+                screenKeepAliveRunnable = null;
+                Log.d(TAG, "Screen keep-alive mechanism stopped");
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error stopping screen keep-alive: " + e.getMessage());
         }
     }
     
@@ -592,6 +692,9 @@ public class MainActivity extends AppCompatActivity {
         // Cancel scheduled status update timers
         cancelScheduledUpdates();
         
+        // Stop screen keep-alive mechanism
+        stopScreenKeepAlive();
+        
         // Release wake lock
         releaseWakeLock();
     }
@@ -786,8 +889,13 @@ public class MainActivity extends AppCompatActivity {
                 }else {
                     findViewById(R.id.main).setBackgroundResource(R.drawable.background_yellow_overlay);
                     if(displayFields.isEmpty() || displayFields.contains("bookedUntil")){
-                        setFieldsData("In-Use Now", String.format("booked until %s by %s", formatToLocalTime(jsonMessage.optString("booked_until")), jsonMessage.optString("booked_by")));
+                        if(displayFields.isEmpty() || displayFields.contains("bookingName")) {
+                            setFieldsData("In-Use Now", String.format("booked until %s by %s", formatToLocalTime(jsonMessage.optString("booked_until")), jsonMessage.optString("booked_by")));
+                        }else {
+                            setFieldsData("In-Use Now", String.format("booked until %s", formatToLocalTime(jsonMessage.optString("booked_until"))));
+                        }
                     }else{
+                        setFieldsData("In-Use Now","");
                         availabilityDuration.setVisibility(GONE);
                     }
                 }

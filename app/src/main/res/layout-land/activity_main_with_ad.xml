@@ -292,5 +292,16 @@
         </ImageView>
 
     </LinearLayout>
-
+    <TextView
+        android:id="@+id/versionText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_alignParentBottom="true"
+        android:layout_marginBottom="10dp"
+        android:paddingStart="20sp"
+        android:paddingEnd="20sp"
+        android:gravity="end"
+        android:textSize="16sp"
+        android:textColor="@color/white"
+        android:text="@string/version"/>
 </RelativeLayout>

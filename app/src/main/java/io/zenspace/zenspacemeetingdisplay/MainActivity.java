@@ -124,8 +124,8 @@ public class MainActivity extends AppCompatActivity {
         // Setup scheduled status updates
         startScheduledStatusUpdates();
         
-        // Enable app pinning after a short delay
-        new Handler(Looper.getMainLooper()).postDelayed(this::enableAppPinning, 2000); // 2 second delay to allow app to fully load
+        // Ask user if they want to enable kiosk mode
+        //new Handler(Looper.getMainLooper()).postDelayed(this::askUserForKioskMode, 2000); // 2 second delay to allow app to fully load
         
         // Start screen keep-alive mechanism
         startScreenKeepAlive();
@@ -175,9 +175,9 @@ public class MainActivity extends AppCompatActivity {
             
             PowerManager powerManager = (PowerManager) getSystemService(POWER_SERVICE);
             if (powerManager != null) {
-                // Use PARTIAL_WAKE_LOCK with SCREEN_BRIGHT_WAKE_LOCK for better screen control
+                // Use SCREEN_BRIGHT_WAKE_LOCK to keep screen on
                 wakeLock = powerManager.newWakeLock(
-                    PowerManager.PARTIAL_WAKE_LOCK | PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                    PowerManager.SCREEN_BRIGHT_WAKE_LOCK,
                     "ZenSpaceMeetingDisplay::ScreenAlwaysOn"
                 );
                 wakeLock.acquire();
@@ -197,6 +197,25 @@ public class MainActivity extends AppCompatActivity {
             wakeLock = null;
             Log.d(TAG, "Wake lock released");
         }
+    }
+    
+    /**
+     * Ask user if they want to enable kiosk mode
+     */
+    private void askUserForKioskMode() {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Kiosk Mode");
+        builder.setMessage("Would you like to enable Kiosk Mode?\n\nKiosk Mode will:\n• Lock the app to prevent switching to other apps\n• Require a PIN to exit\n• Keep the screen always on\n\nYou can change this setting later by triple-clicking the logo.");
+        builder.setPositiveButton("Enable Kiosk Mode", (dialog, which) -> {
+            enableAppPinning();
+        });
+        builder.setNegativeButton("Skip", (dialog, which) -> {
+            Log.d(TAG, "User chose to skip kiosk mode");
+            Toast.makeText(this, "Kiosk mode skipped - you can enable it later from settings", Toast.LENGTH_SHORT).show();
+        });
+        builder.setCancelable(false); // Prevent dismissing by back button
+        AlertDialog dialog = builder.create();
+        dialog.show();
     }
     
     /**
@@ -336,18 +355,16 @@ public class MainActivity extends AppCompatActivity {
      * Request overlay permission for app pinning
      */
     private void requestOverlayPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
-            intent.setData(android.net.Uri.parse("package:" + getPackageName()));
-            startActivity(intent);
-            
-            // Try to enable pinning again after permission is granted
-            new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                if (Settings.canDrawOverlays(this)) {
-                    enableAppPinning();
-                }
-            }, 1000);
-        }
+        Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
+        intent.setData(android.net.Uri.parse("package:" + getPackageName()));
+        startActivity(intent);
+
+        // Try to enable pinning again after permission is granted
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (Settings.canDrawOverlays(this)) {
+                enableAppPinning();
+            }
+        }, 1000);
     }
     
     
@@ -361,6 +378,9 @@ public class MainActivity extends AppCompatActivity {
         
         // Kiosk Mode toggle option
         String kioskModeText = isAppPinned ? "Disable Kiosk Mode" : "Enable Kiosk Mode";
+        String kioskModeDescription = isAppPinned ? 
+            "Currently enabled - Click to disable" : 
+            "Currently disabled - Click to enable";
         builder.setPositiveButton(kioskModeText, (dialog, which) -> {
             if (isAppPinned) {
                 disableAppPinning();
@@ -517,12 +537,6 @@ public class MainActivity extends AppCompatActivity {
             return true;
         }
         
-        // Check default admin password
-        if ("1234".equals(enteredPassword)) {
-            Log.d(TAG, "Default admin password accepted");
-            return true;
-        }
-        
         // Check admin codes from preferences
         String adminCodes = Preferences.get(this, Preferences.KEY_ADMIN_CODES);
         if (!adminCodes.isEmpty()) {
@@ -549,7 +563,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean isValidExitPassword(String enteredPassword) {
 
         // Check default password
-        if ("7777".equals(enteredPassword)) {
+        if ("0000".equals(enteredPassword)) {
             Log.d(TAG, "Default password accepted");
             return true;
         }

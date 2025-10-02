@@ -240,8 +240,9 @@
                 android:layout_margin="6dp"
                 android:text="C"
                 android:textSize="20sp"
+                android:textColor="@color/white"
                 android:textStyle="bold"
-                android:background="@drawable/keypad_button_secondary" />
+                android:background="@drawable/keypad_button" />
 
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btn_0"
@@ -262,7 +263,8 @@
                 android:text="⌫"
                 android:textSize="20sp"
                 android:textStyle="bold"
-                android:background="@drawable/keypad_button_secondary" />
+                android:textColor="@color/white"
+                android:background="@drawable/keypad_button" />
 
         </LinearLayout>
 

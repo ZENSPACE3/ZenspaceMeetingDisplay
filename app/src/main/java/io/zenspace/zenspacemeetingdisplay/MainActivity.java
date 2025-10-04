@@ -933,19 +933,19 @@ public class MainActivity extends AppCompatActivity {
 
         switch (jsonMessage.optString("state")) {
             case "disabled":
-                findViewById(R.id.main).setBackgroundResource(R.drawable.background_grey_overlay);
+                findViewById(R.id.overlay).setBackgroundResource(R.drawable.background_grey_overlay);
                 setFieldsData("Disabled", "Temporarily unavailable — \nback as soon as possible");
                 break;
             case "in-maintenance":
-                findViewById(R.id.main).setBackgroundResource(R.drawable.background_red_overlay);
+                findViewById(R.id.overlay).setBackgroundResource(R.drawable.background_red_overlay);
                 setFieldsData("In-Maintenance Now", String.format("in service until %s", formatToLocalTime(jsonMessage.optString("booked_until"))));
                 break;
             case "in-use":
                 if("Admin".equalsIgnoreCase(jsonMessage.optString("booked_by"))){
                     setFieldsData("In-Maintenance Now", String.format("in service until %s", formatToLocalTime(jsonMessage.optString("booked_until"))));
-                    findViewById(R.id.main).setBackgroundResource(R.drawable.background_red_overlay);
+                    findViewById(R.id.overlay).setBackgroundResource(R.drawable.background_red_overlay);
                 }else {
-                    findViewById(R.id.main).setBackgroundResource(R.drawable.background_yellow_overlay);
+                    findViewById(R.id.overlay).setBackgroundResource(R.drawable.background_yellow_overlay);
                     if(displayFields.isEmpty() || displayFields.contains("bookedUntil")){
                         if(displayFields.isEmpty() || displayFields.contains("bookingName")) {
                             setFieldsData("In-Use Now", String.format("booked until %s by %s", formatToLocalTime(jsonMessage.optString("booked_until")), jsonMessage.optString("booked_by")));
@@ -959,7 +959,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 break;
             case "available":
-                findViewById(R.id.main).setBackgroundResource(R.drawable.background_green_overlay);
+                findViewById(R.id.overlay).setBackgroundResource(R.drawable.background_green_overlay);
                 if(displayFields.isEmpty() || displayFields.contains("availableUntil")){
                     setFieldsData("Available", String.format("available until %s", formatToLocalTime(jsonMessage.optString("available_until"))));
                 }else{
@@ -967,16 +967,16 @@ public class MainActivity extends AppCompatActivity {
                 }
                 break;
             case "not-assigned":
-                findViewById(R.id.main).setBackgroundResource(R.drawable.background_grey_overlay);
+                findViewById(R.id.overlay).setBackgroundResource(R.drawable.background_grey_overlay);
                 setFieldsData("Not Assigned", "");
                 break;
             case "reserved":
                 //in service case
                 if("Admin".equalsIgnoreCase(jsonMessage.optString("booked_by"))){
                     setFieldsData("In-Maintenance Now", String.format("in service until %s", formatToLocalTime(jsonMessage.optString("booked_until"))));
-                    findViewById(R.id.main).setBackgroundResource(R.drawable.background_red_overlay);
+                    findViewById(R.id.overlay).setBackgroundResource(R.drawable.background_red_overlay);
                 }else {
-                    findViewById(R.id.main).setBackgroundResource(R.drawable.background_yellow_overlay);
+                    findViewById(R.id.overlay).setBackgroundResource(R.drawable.background_yellow_overlay);
                     if(displayFields.isEmpty() || displayFields.contains("bookedUntil")){
                         if(displayFields.isEmpty() || displayFields.contains("bookingName")) {
                             setFieldsData("Reserved", String.format("booked until %s by %s", formatToLocalTime(jsonMessage.optString("booked_until")), jsonMessage.optString("booked_by")));
@@ -990,11 +990,11 @@ public class MainActivity extends AppCompatActivity {
                 }
                 break;
             case "not-available":
-                findViewById(R.id.main).setBackgroundResource(R.drawable.background_red_overlay);
+                findViewById(R.id.overlay).setBackgroundResource(R.drawable.background_red_overlay);
                 setFieldsData("Not Available", "not available for the day");
                 break;
             case "available-now":
-                findViewById(R.id.main).setBackgroundResource(R.drawable.background_green_overlay);
+                findViewById(R.id.overlay).setBackgroundResource(R.drawable.background_green_overlay);
                 if(displayFields.isEmpty() || displayFields.contains("availableUntil")){
                     setFieldsData("Available Now", String.format("available until %s", formatToLocalTime(jsonMessage.optString("available_until"))));
                 }else{
@@ -1002,7 +1002,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 break;
             case "available-at":
-                findViewById(R.id.main).setBackgroundResource(R.drawable.background_green_overlay);
+                findViewById(R.id.overlay).setBackgroundResource(R.drawable.background_green_overlay);
                 if(displayFields.isEmpty() || displayFields.contains("availableUntil")){
                     setFieldsData("Available At", String.format("%s", formatToLocalTime(jsonMessage.optString("next_available_time"))));
                 }else{

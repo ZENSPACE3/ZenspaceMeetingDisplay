@@ -9,6 +9,7 @@
     tools:context=".MainActivity">
 
     <RelativeLayout
+        android:id="@+id/overlay"
         android:background="@drawable/background_green_overlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"/>

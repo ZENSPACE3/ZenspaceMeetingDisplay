@@ -3,11 +3,15 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
+    android:background="@drawable/sample_ad"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/background_green_overlay"
     tools:context=".MainActivity">
 
+    <RelativeLayout
+        android:background="@drawable/background_green_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"/>
 
             <!-- Top Header Bar -->
             <LinearLayout
@@ -15,6 +19,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_alignParentTop="true"
+                android:baselineAligned="false"
                 android:orientation="horizontal"
                 android:padding="16dp"
                 android:gravity="center_vertical">
@@ -278,4 +283,13 @@
         android:textSize="16sp"
         android:textColor="@color/white"
         android:text="@string/version"/>
+
+    <ImageView
+        android:id="@+id/imageViewFull"
+        android:contentDescription="TODO"
+        android:src="@drawable/bg"
+        android:visibility="gone"
+        android:scaleType="centerCrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"/>
 </RelativeLayout>

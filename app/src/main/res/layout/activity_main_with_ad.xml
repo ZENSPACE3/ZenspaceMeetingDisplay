@@ -5,9 +5,13 @@
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/background_green_overlay"
+    android:background="@drawable/sample_ad"
     tools:context=".MainActivity">
 
+    <ImageView
+        android:src="@drawable/background_green_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"/>
 
     <!-- Top Header Bar -->
     <LinearLayout
@@ -279,4 +283,12 @@
         android:textSize="16sp"
         android:textColor="@color/white"
         android:text="@string/version"/>
+    <ImageView
+        android:id="@+id/imageViewFull"
+        android:contentDescription="TODO"
+        android:src="@drawable/bg"
+        android:scaleType="centerCrop"
+        android:visibility="gone"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"/>
 </RelativeLayout>

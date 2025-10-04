@@ -35,4 +35,7 @@ public interface APIInterface {
     @POST("meetingspace/meeting_space_screenshot_upload")
     Call<Void> uploadScreenshot(@Header("token") String token,@Body ScreenshotRequest request);
 
+    @GET("meetingspace/get_meeting_space_details")
+    Call<JsonObject> getMeetingSpaceDetails(@Header("token") String token, @retrofit2.http.Query("meeting_space_id") String meetingSpaceId);
+
 }

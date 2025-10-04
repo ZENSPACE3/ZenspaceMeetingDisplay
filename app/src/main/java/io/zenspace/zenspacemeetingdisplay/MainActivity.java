@@ -19,6 +19,7 @@ import android.util.Log;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.ImageView;
+import android.widget.RelativeLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.view.LayoutInflater;
@@ -116,8 +117,15 @@ public class MainActivity extends AppCompatActivity {
 
         String displayData = Preferences.get(MainActivity.this, Preferences.DISPLAY_DATA);
         try {
-            handleMessageEvent(displayData);
-        } catch (JSONException e) {
+            if (!displayData.isEmpty()) {
+                // Try API first, if fails use existing logic
+                Log.i(TAG, "App startup: Trying API first, fallback to existing logic");
+                tryAPIFirstThenHandleMessage(displayData);
+            } else {
+                Log.w(TAG, "No stored display data found on app startup");
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error during app startup data fetch: " + e.getMessage());
             e.printStackTrace();
         }
         
@@ -730,7 +738,8 @@ public class MainActivity extends AppCompatActivity {
     public void onMessageEvent(MessageEvent event) {
         try{
             if(Preferences.DISPLAY_DATA.equals(event.getType())) {
-                handleMessageEvent(event.getMessage());
+                // Try API first, if fails use existing logic
+                tryAPIFirstThenHandleMessage(event.getMessage());
                 triggerStatusUpdate();
             }else  if(Preferences.KEY_ADMIN_CODES.equals(event.getType())) {
                 JSONObject jsonMessage = new JSONObject(event.getMessage());
@@ -776,59 +785,94 @@ public class MainActivity extends AppCompatActivity {
     }
 
 
-    private void handleMessageEvent(String message) throws JSONException {
+    private void handleMessageEvent(String message) {
         // Save display data log before processing
         saveDisplayDataLog(message);
-        
-        JSONObject jsonMessage = new JSONObject(message);
 
-        String imageUrl = jsonMessage.optString("display_device_screensaver_url");
-        // Choose layout based on flag
-        if (!imageUrl.isEmpty()) {
-            setContentView(R.layout.activity_main_with_ad);
-        } else {
-            setContentView(R.layout.activity_main);
+        JSONObject jsonMessage = null;
+        try {
+            jsonMessage = new JSONObject(message);
+            String imageUrl = jsonMessage.optString("display_device_screensaver_url");
+            String screensaverType = "";
+            // Choose layout based on flag and config
+            if (!imageUrl.isEmpty()) {
+                // Check for display_device_screensaver_config
+                screensaverType = jsonMessage.optString("display_device_screensaver_config");
+
+                if (screensaverType.contains("BACKGROUND")) {
+                    // If type is BACKGROUND, use normal layout
+                    setContentView(R.layout.activity_main);
+                } else {
+                    // Otherwise use layout with ad
+                    setContentView(R.layout.activity_main_with_ad);
+                }
+            } else {
+                setContentView(R.layout.activity_main);
+            }
+
+            // Initialize views
+            initializeViews();
+
+            // Apply window insets
+            ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
+                Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+                v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+                return insets;
+            });
+
+            //handle device not registered
+            String customerId = jsonMessage.optString("customer_id");
+            Log.i(TAG, "handleMessageEvent: "+customerId);
+            if(customerId.isEmpty() || "None".equalsIgnoreCase(customerId)){
+                handleRemoveDevice();
+            }
+
+            // Start time updates
+            startTimeUpdates();
+
+            populateDataToScreen(imageUrl, jsonMessage, screensaverType);
+        } catch (JSONException e) {
+            throw new RuntimeException(e);
         }
-
-        // Initialize views
-        initializeViews();
-
-        // Apply window insets
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
-            return insets;
-        });
-
-        //handle device not registered
-        String customerId = jsonMessage.optString("customer_id");
-        Log.i(TAG, "handleMessageEvent: "+customerId);
-        if(customerId.isEmpty() || "None".equalsIgnoreCase(customerId)){
-            handleRemoveDevice();
-        }
-
-        // Start time updates
-        startTimeUpdates();
-
-        populateDataToScreen(imageUrl, jsonMessage);
-        
 
 
     }
 
-    private void populateDataToScreen(String imageUrl, JSONObject jsonMessage) throws JSONException {
+    private void populateDataToScreen(String imageUrl, JSONObject jsonMessage, String screensaverType) throws JSONException {
 
         try {
-            int orientation = getResources().getConfiguration().orientation;
+            if (!imageUrl.isEmpty()) {
+                imageUrl = imageUrl.contains("https") ? imageUrl : "https://zpcqtjhegmmsrlfldzen.supabase.co/storage/v1/object/public/meeting-space-videos/" + imageUrl;
+                ImageView imageView = findViewById(R.id.imageViewFull);
 
-            if (!imageUrl.isEmpty() && orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                imageUrl = imageUrl.contains("https")?imageUrl:"https://zpcqtjhegmmsrlfldzen.supabase.co/storage/v1/object/public/meeting-space-videos/"+imageUrl;
-                ImageView imageView = findViewById(R.id.imageViewBanner);
-                //load ad image
-                Glide.with(this)
-                        .load(imageUrl)
-                        .centerCrop()
-                        .into(imageView);
+                if (screensaverType.contains("NO_BOOKING")) {
+                    imageView.setVisibility(VISIBLE);
+                    //load ad image
+                    Glide.with(this)
+                            .load(imageUrl)
+                            .centerCrop()
+                            .into(imageView);
+                }else {
+                    imageView.setVisibility(GONE);
+                    RelativeLayout mainLayout = findViewById(R.id.main);
+                    //load ad image as background
+                    Glide.with(this)
+                            .asBitmap()
+                            .load(imageUrl)
+                            .centerCrop()
+                            .into(new com.bumptech.glide.request.target.CustomTarget<android.graphics.Bitmap>() {
+                                @Override
+                                public void onResourceReady(@NonNull android.graphics.Bitmap resource, com.bumptech.glide.request.transition.Transition<? super android.graphics.Bitmap> transition) {
+                                    android.graphics.drawable.BitmapDrawable bitmapDrawable = new android.graphics.drawable.BitmapDrawable(getResources(), resource);
+                                    mainLayout.setBackground(bitmapDrawable);
+                                }
+
+                                @Override
+                                public void onLoadCleared(android.graphics.drawable.Drawable placeholder) {
+                                    // Handle cleanup if needed
+                                }
+                            });
+                }
             }
 
             String logo = jsonMessage.optString("logo");
@@ -1035,7 +1079,50 @@ public class MainActivity extends AppCompatActivity {
                         Log.e(TAG, "Error processing booking at index " + i + ": " + e.getMessage());
                     }
                 }
+            }else {
+                //parsing api data
+                if (jsonMessage.has("todays_bookings")) {
+                    org.json.JSONArray todayBookings = jsonMessage.getJSONArray("todays_bookings");
+                    Log.d(TAG, "Found " + todayBookings.length() + " todays_bookings");
+
+                    for (int i = 0; i < todayBookings.length(); i++) {
+                        try {
+                            org.json.JSONObject booking = todayBookings.getJSONObject(i);
+                            String startTime = formatToLocalTime(booking.getString("start_datetime"));
+                            String endTime = formatToLocalTime(booking.getString("end_datetime"));
+
+                            if (!startTime.isEmpty() && !endTime.isEmpty()) {
+                                timeSlots.add(new TimeSlot("Busy", startTime, endTime));
+                                Log.d(TAG, "Added Busy slot: " + startTime + " - " + endTime);
+                            }
+                        } catch (Exception e) {
+                            Log.e(TAG, "Error processing booking at index " + i + ": " + e.getMessage());
+                        }
+                    }
+                }
+
+                // Process day_availability (Available slots)
+                if (jsonMessage.has("day_availability")) {
+                    org.json.JSONArray dayAvailability = jsonMessage.getJSONArray("day_availability");
+                    Log.d(TAG, "Found " + dayAvailability.length() + " day_availability slots");
+
+                    for (int i = 0; i < dayAvailability.length(); i++) {
+                        try {
+                            org.json.JSONObject availability = dayAvailability.getJSONObject(i);
+                            String startTime = formatToLocalTime(availability.getString("start_datetime"));
+                            String endTime = formatToLocalTime(availability.getString("end_datetime"));
+
+                            if (!startTime.isEmpty() && !endTime.isEmpty()) {
+                                timeSlots.add(new TimeSlot("Available", startTime, endTime));
+                                Log.d(TAG, "Added Available slot: " + startTime + " - " + endTime);
+                            }
+                        } catch (Exception e) {
+                            Log.e(TAG, "Error processing availability at index " + i + ": " + e.getMessage());
+                        }
+                    }
+                }
             }
+
             
             // Process day_availability (Available slots)
             if (jsonMessage.has("day_availability")) {
@@ -1149,11 +1236,130 @@ public class MainActivity extends AppCompatActivity {
     }
     
     /**
+     * Try API first, if fails use existing logic (unchanged)
+     */
+    private void tryAPIFirstThenHandleMessage(String messageData) throws JSONException{
+        try {
+            // Get Firebase token from preferences
+            String firebaseToken = Preferences.get(this, Preferences.KEY_FCM_TOKEN);
+            if (firebaseToken.isEmpty()) {
+                Log.d(TAG, "Firebase token not found, using existing logic");
+                handleMessageEvent(messageData);
+                return;
+            }
+
+            // Extract meeting space ID from message data
+            JSONObject messageJson = new JSONObject(messageData);
+            String meetingSpaceId = messageJson.optString("id");
+            
+            if (meetingSpaceId.isEmpty()) {
+                Log.d(TAG, "Meeting space ID not found, using existing logic");
+                handleMessageEvent(messageData);
+                return;
+            }
+
+            Log.i(TAG, "Trying API first for meeting space ID: " + meetingSpaceId);
+            
+            APIInterface apiService = APIClient.getClient().create(APIInterface.class);
+            Call<com.google.gson.JsonObject> call = apiService.getMeetingSpaceDetails(firebaseToken, meetingSpaceId);
+            
+            call.enqueue(new Callback<com.google.gson.JsonObject>() {
+                @Override
+                public void onResponse(Call<com.google.gson.JsonObject> call, Response<com.google.gson.JsonObject> response) {
+                    if (response.isSuccessful() && response.body() != null) {
+                        try {
+                            // Convert Gson JsonObject to JSONObject for compatibility
+                            String jsonString = response.body().toString();
+                            JSONObject apiData = new JSONObject(jsonString);
+                            
+                            Log.i(TAG, "API call successful, merging API data with message data");
+                            
+                            // Create merged data by combining message data with API arrays
+                            JSONObject mergedData = mergeMessageDataWithAPI(messageData, apiData);
+                            
+                            Log.i(TAG, "Merged data: " + mergedData.toString());
+                            // Save the merged data to preferences
+                            Preferences.save(MainActivity.this, Preferences.DISPLAY_DATA, mergedData.toString());
+                            handleMessageEvent(mergedData.toString());
+                        } catch (JSONException e) {
+                            Log.e(TAG, "Error parsing API response, using existing logic: " + e.getMessage());
+                            handleMessageEvent(messageData);
+                        }
+                    } else {
+                        Log.d(TAG, "API call failed with response code: " + response.code() + ", using existing logic");
+                        handleMessageEvent(messageData);
+                    }
+                }
+
+                @Override
+                public void onFailure(Call<com.google.gson.JsonObject> call, Throwable t) {
+                    Log.d(TAG, "API call failed, using existing logic: " + t.getMessage());
+                    handleMessageEvent(messageData);
+                }
+            });
+            
+        } catch (Exception e) {
+            Log.e(TAG, "Error in API call, using existing logic: " + e.getMessage());
+            handleMessageEvent(messageData);
+        }
+    }
+    
+    /**
+     * Merge message data with API data
+     * - Take day_availability and todays_bookings from API response
+     * - Remove today_bookings and day_availability from message data
+     * - Add API arrays to message data
+     */
+    private JSONObject mergeMessageDataWithAPI(String messageData, JSONObject apiData) throws JSONException {
+        // Parse the original message data
+        JSONObject messageJson = new JSONObject(messageData);
+        
+        // Create a copy of message data
+        JSONObject mergedData = new JSONObject(messageJson.toString());
+        
+        // Remove existing arrays from message data
+        if (mergedData.has("today_bookings")) {
+            mergedData.remove("today_bookings");
+            Log.d(TAG, "Removed today_bookings from message data");
+        }
+        if (mergedData.has("day_availability")) {
+            mergedData.remove("day_availability");
+            Log.d(TAG, "Removed day_availability from message data");
+        }
+        
+        // Add API arrays to merged data
+        if (apiData.has("day_availability")) {
+            mergedData.put("day_availability", apiData.getJSONArray("day_availability"));
+            Log.d(TAG, "Added day_availability from API response");
+        }
+        if (apiData.has("todays_bookings")) {
+            mergedData.put("todays_bookings", apiData.getJSONArray("todays_bookings"));
+            Log.d(TAG, "Added todays_bookings from API response");
+        }
+        
+        Log.i(TAG, "Successfully merged API data with message data");
+        return mergedData;
+    }
+    
+    /**
      * Manually trigger status update (for testing purposes)
      */
     public void triggerStatusUpdate() {
         Log.i(TAG, "Manually triggering status update");
         postMeetingSpaceStatus();
+    }
+    
+    /**
+     * Refresh data - try API first, fallback to existing logic
+     */
+    public void refreshDataFromAPI() throws JSONException {
+        String displayData = Preferences.get(this, Preferences.DISPLAY_DATA);
+        if (!displayData.isEmpty()) {
+            Log.i(TAG, "Refreshing data - trying API first, fallback to existing logic");
+            tryAPIFirstThenHandleMessage(displayData);
+        } else {
+            Log.w(TAG, "No stored data available for refresh");
+        }
     }
     
     /**

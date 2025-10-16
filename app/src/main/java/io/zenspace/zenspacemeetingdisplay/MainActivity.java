@@ -8,6 +8,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.CountDownTimer;
@@ -109,6 +113,13 @@ public class MainActivity extends AppCompatActivity {
     private static final long LOGO_CLICK_TIMEOUT = 2000; // 2 seconds timeout
 
     private static String timezone = "";
+    
+    // Internet connectivity monitoring
+    private ConnectivityManager connectivityManager;
+    private ConnectivityManager.NetworkCallback networkCallback;
+    private boolean isInternetAvailable = true;
+    private Handler connectivityCheckHandler;
+    private Runnable connectivityCheckRunnable;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -119,6 +130,22 @@ public class MainActivity extends AppCompatActivity {
         
         EdgeToEdge.enable(this);
 
+        loadDisplayData();
+
+        // Setup internet connectivity monitoring
+        setupConnectivityMonitoring();
+
+        // Setup scheduled status updates
+        startScheduledStatusUpdates();
+        
+        // Ask user if they want to enable kiosk mode
+        //new Handler(Looper.getMainLooper()).postDelayed(this::askUserForKioskMode, 2000); // 2 second delay to allow app to fully load
+        
+        // Start screen keep-alive mechanism
+        startScreenKeepAlive();
+    }
+
+    private void loadDisplayData() {
         String displayData = Preferences.get(MainActivity.this, Preferences.DISPLAY_DATA);
         try {
             if (!displayData.isEmpty()) {
@@ -132,17 +159,155 @@ public class MainActivity extends AppCompatActivity {
             Log.e(TAG, "Error during app startup data fetch: " + e.getMessage());
             e.printStackTrace();
         }
-        
-        // Setup scheduled status updates
-        startScheduledStatusUpdates();
-        
-        // Ask user if they want to enable kiosk mode
-        //new Handler(Looper.getMainLooper()).postDelayed(this::askUserForKioskMode, 2000); // 2 second delay to allow app to fully load
-        
-        // Start screen keep-alive mechanism
-        startScreenKeepAlive();
     }
     
+    /**
+     * Setup internet connectivity monitoring
+     */
+    private void setupConnectivityMonitoring() {
+        connectivityManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        
+        // Initialize connectivity check handler
+        connectivityCheckHandler = new Handler(Looper.getMainLooper());
+        
+        // Setup network callback for Android 7.0+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            networkCallback = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    Log.d(TAG, "Network available");
+                    if (!isInternetAvailable) {
+                        isInternetAvailable = true;
+                        runOnUiThread(() -> {
+                            Log.i(TAG, "Internet connection restored");
+                            loadDisplayData(); // Reload data when internet is back
+                        });
+                    }
+                }
+                
+                @Override
+                public void onLost(Network network) {
+                    Log.d(TAG, "Network lost");
+                    if (isInternetAvailable) {
+                        isInternetAvailable = false;
+                        runOnUiThread(() -> {
+                            Log.w(TAG, "Internet connection lost");
+                            showNoInternetState();
+                        });
+                    }
+                }
+            };
+            
+            connectivityManager.registerDefaultNetworkCallback(networkCallback);
+        } else {
+            // For older Android versions, use periodic checking
+            startPeriodicConnectivityCheck();
+        }
+        
+        // Initial connectivity check
+        checkInternetConnectivity();
+    }
+    
+    /**
+     * Start periodic connectivity checking for older Android versions
+     */
+    private void startPeriodicConnectivityCheck() {
+        connectivityCheckRunnable = new Runnable() {
+            @Override
+            public void run() {
+                boolean currentInternetStatus = isNetworkAvailable();
+                
+                if (currentInternetStatus != isInternetAvailable) {
+                    isInternetAvailable = currentInternetStatus;
+                    
+                    if (isInternetAvailable) {
+                        Log.i(TAG, "Internet connection restored");
+                        loadDisplayData(); // Reload data when internet is back
+                    } else {
+                        Log.w(TAG, "Internet connection lost");
+                        showNoInternetState();
+                    }
+                }
+                
+                // Check again in 5 seconds
+                connectivityCheckHandler.postDelayed(this, 5000);
+            }
+        };
+        
+        connectivityCheckHandler.post(connectivityCheckRunnable);
+    }
+    
+    /**
+     * Check internet connectivity
+     */
+    private void checkInternetConnectivity() {
+        boolean currentStatus = isNetworkAvailable();
+        if (currentStatus != isInternetAvailable) {
+            isInternetAvailable = currentStatus;
+            
+            if (isInternetAvailable) {
+                Log.i(TAG, "Internet connection available");
+            } else {
+                Log.w(TAG, "No internet connection");
+                showNoInternetState();
+            }
+        }
+    }
+    
+    /**
+     * Check if network is available
+     */
+    private boolean isNetworkAvailable() {
+        if (connectivityManager != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Network network = connectivityManager.getActiveNetwork();
+                if (network != null) {
+                    NetworkCapabilities capabilities = connectivityManager.getNetworkCapabilities(network);
+                    return capabilities != null && (
+                            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                    );
+                }
+            } else {
+                // For older Android versions
+                NetworkInfo activeNetworkInfo = connectivityManager.getActiveNetworkInfo();
+                return activeNetworkInfo != null && activeNetworkInfo.isConnected();
+            }
+        }
+        return false;
+    }
+    
+    /**
+     * Show no internet state with custom message
+     */
+    private void showNoInternetState() {
+        Log.d(TAG, "Showing no internet state");
+        
+        // Set the overlay background
+        findViewById(R.id.overlay).setBackgroundResource(R.drawable.background_grey_overlay);
+        
+        // Show custom no internet message
+        setFieldsData("Internet not available", "Please check your internet connectivity.");
+    }
+    
+    /**
+     * Cleanup connectivity monitoring resources
+     */
+    private void cleanupConnectivityMonitoring() {
+        if (connectivityManager != null && networkCallback != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                connectivityManager.unregisterNetworkCallback(networkCallback);
+            } catch (Exception e) {
+                Log.e(TAG, "Error unregistering network callback: " + e.getMessage());
+            }
+        }
+        
+        if (connectivityCheckHandler != null && connectivityCheckRunnable != null) {
+            connectivityCheckHandler.removeCallbacks(connectivityCheckRunnable);
+        }
+    }
+
     /**
      * Enable full screen mode with immersive experience
      */
@@ -760,6 +925,9 @@ public class MainActivity extends AppCompatActivity {
         
         // Stop screen keep-alive mechanism
         stopScreenKeepAlive();
+        
+        // Cleanup connectivity monitoring
+        cleanupConnectivityMonitoring();
         
         // Release wake lock
         releaseWakeLock();

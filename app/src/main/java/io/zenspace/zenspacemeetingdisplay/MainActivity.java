@@ -27,6 +27,7 @@ import android.view.ViewGroup;
 
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
+import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
@@ -47,6 +48,7 @@ import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
@@ -105,6 +107,8 @@ public class MainActivity extends AppCompatActivity {
     private int logoClickCount = 0;
     private long lastLogoClickTime = 0;
     private static final long LOGO_CLICK_TIMEOUT = 2000; // 2 seconds timeout
+
+    private static String timezone = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -677,6 +681,7 @@ public class MainActivity extends AppCompatActivity {
     private void startTimeUpdates() {
         timeHandler = new Handler(Looper.getMainLooper());
         timeRunnable = new Runnable() {
+            @RequiresApi(api = Build.VERSION_CODES.O)
             @Override
             public void run() {
                 updateTimeAndDate();
@@ -686,6 +691,7 @@ public class MainActivity extends AppCompatActivity {
         timeHandler.post(timeRunnable);
     }
     
+    @RequiresApi(api = Build.VERSION_CODES.O)
     private void updateTimeAndDate() {
         SimpleDateFormat timeFormat = new SimpleDateFormat("h:mm a", Locale.getDefault());
         SimpleDateFormat dateFormat = new SimpleDateFormat("EEEE, d MMMM yyyy", Locale.getDefault());
@@ -694,13 +700,51 @@ public class MainActivity extends AppCompatActivity {
         Date now = new Date();
         
         if (currentTime != null) {
-            currentTime.setText(timeFormat.format(now));
+            if(timezone != null && !timezone.isEmpty()) {
+                // Use timezone
+                try {
+                    ZoneId zoneId = ZoneId.of(timezone);
+                    ZonedDateTime zonedNow = ZonedDateTime.now(zoneId);
+                    DateTimeFormatter timeZoneFormatter = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault());
+                    currentTime.setText(zonedNow.format(timeZoneFormatter));
+                } catch (Exception e) {
+                    // Fallback to default time if timezone is invalid
+                    currentTime.setText(timeFormat.format(now));
+                }
+            } else {
+                // Use default time
+                currentTime.setText(timeFormat.format(now));
+            }
         }
         if (currentDate != null) {
-            currentDate.setText(dateFormat.format(now));
+            if(timezone != null && !timezone.isEmpty()) {
+                try {
+                    ZoneId zoneId = ZoneId.of(timezone);
+                    ZonedDateTime zonedNow = ZonedDateTime.now(zoneId);
+                    DateTimeFormatter dateZoneFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.getDefault());
+                    currentDate.setText(zonedNow.format(dateZoneFormatter));
+                } catch (Exception e) {
+                    // Fallback to default date if timezone is invalid
+                    currentDate.setText(dateFormat.format(now));
+                }
+            } else {
+                currentDate.setText(dateFormat.format(now));
+            }
         }
         if (currentDateNav != null) {
-            currentDateNav.setText(dateNavFormat.format(now));
+            if(timezone != null && !timezone.isEmpty()) {
+                try {
+                    ZoneId zoneId = ZoneId.of(timezone);
+                    ZonedDateTime zonedNow = ZonedDateTime.now(zoneId);
+                    DateTimeFormatter dateNavZoneFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault());
+                    currentDateNav.setText(zonedNow.format(dateNavZoneFormatter));
+                } catch (Exception e) {
+                    // Fallback to default date if timezone is invalid
+                    currentDateNav.setText(dateNavFormat.format(now));
+                }
+            } else {
+                currentDateNav.setText(dateNavFormat.format(now));
+            }
         }
     }
     
@@ -841,6 +885,8 @@ public class MainActivity extends AppCompatActivity {
     private void populateDataToScreen(String imageUrl, JSONObject jsonMessage, String screensaverType) throws JSONException {
 
         try {
+            // Set timezone from JSON message
+            timezone = jsonMessage.optString("timezone");
             if (!imageUrl.isEmpty()) {
                 imageUrl = imageUrl.contains("https") ? imageUrl : "https://zpcqtjhegmmsrlfldzen.supabase.co/storage/v1/object/public/meeting-space-videos/" + imageUrl;
                 ImageView imageView = findViewById(R.id.imageViewFull);
@@ -1025,8 +1071,19 @@ public class MainActivity extends AppCompatActivity {
             ZonedDateTime zonedDateTime = null;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 zonedDateTime = ZonedDateTime.parse(isoDateTime);
-                // Convert to device's default timezone
-                ZonedDateTime localTime = zonedDateTime.withZoneSameInstant(java.time.ZoneId.systemDefault());
+                // Convert to configured timezone or fallback to device's default timezone
+                ZoneId targetZone;
+                if (timezone != null && !timezone.isEmpty()) {
+                    try {
+                        targetZone = ZoneId.of(timezone);
+                    } catch (Exception e) {
+                        // Fallback to system default if configured timezone is invalid
+                        targetZone = ZoneId.systemDefault();
+                    }
+                } else {
+                    targetZone = ZoneId.systemDefault();
+                }
+                ZonedDateTime localTime = zonedDateTime.withZoneSameInstant(targetZone);
                 // Format only the time (e.g., 9:30 AM)
                 DateTimeFormatter formatter = DateTimeFormatter.ofPattern("h:mm a", Locale.getDefault());
                 return localTime.format(formatter);
@@ -1035,6 +1092,50 @@ public class MainActivity extends AppCompatActivity {
             e.printStackTrace();
         }
         return "";
+    }
+    
+    /**
+     * Checks if a time slot is current or in the future
+     * @param startDateTime The ISO datetime string for the start time
+     * @param endDateTime The ISO datetime string for the end time
+     * @return true if the time slot is current or future, false if it's in the past
+     */
+    private boolean isTimeSlotCurrentOrFuture(String startDateTime, String endDateTime) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                ZonedDateTime slotStartDateTime = ZonedDateTime.parse(startDateTime);
+                ZonedDateTime slotEndDateTime = ZonedDateTime.parse(endDateTime);
+                
+                // Get current time in the configured timezone or system default
+                ZoneId targetZone;
+                if (timezone != null && !timezone.isEmpty()) {
+                    try {
+                        targetZone = ZoneId.of(timezone);
+                    } catch (Exception e) {
+                        targetZone = ZoneId.systemDefault();
+                    }
+                } else {
+                    targetZone = ZoneId.systemDefault();
+                }
+                
+                ZonedDateTime now = ZonedDateTime.now(targetZone);
+                
+                // Include slots that are:
+                // 1. Currently ongoing (now is between start and end)
+                // 2. Future slots (start time is in the future)
+                // 3. Recently started slots (within 5 minutes of start time)
+                boolean isCurrentlyOngoing = now.isAfter(slotStartDateTime) && now.isBefore(slotEndDateTime);
+                boolean isFutureSlot = slotStartDateTime.isAfter(now);
+                boolean isRecentlyStarted = slotStartDateTime.isAfter(now.minusMinutes(5)) && slotStartDateTime.isBefore(now.plusMinutes(5));
+                
+                return isCurrentlyOngoing || isFutureSlot || isRecentlyStarted;
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error checking if time slot is current or future: " + e.getMessage());
+            // If there's an error parsing, include the slot to be safe
+            return true;
+        }
+        return true; // Default to including the slot if we can't determine
     }
     
     private void setupTimeSlotsRecycler() {
@@ -1060,90 +1161,65 @@ public class MainActivity extends AppCompatActivity {
         try {
             Log.d(TAG, "Processing time slots from JSON data");
             
-            // Process today_bookings (Busy slots)
-            if (jsonMessage.has("today_bookings")) {
-                org.json.JSONArray todayBookings = jsonMessage.getJSONArray("today_bookings");
-                Log.d(TAG, "Found " + todayBookings.length() + " today_bookings");
-                
+
+            //parsing api data
+            if (jsonMessage.has("todays_bookings")) {
+                org.json.JSONArray todayBookings = jsonMessage.getJSONArray("todays_bookings");
+                Log.d(TAG, "Found " + todayBookings.length() + " todays_bookings");
+
                 for (int i = 0; i < todayBookings.length(); i++) {
                     try {
                         org.json.JSONObject booking = todayBookings.getJSONObject(i);
-                        String startTime = formatToLocalTime(booking.getString("start_datetime"));
-                        String endTime = formatToLocalTime(booking.getString("end_datetime"));
+                        String startDateTime = booking.getString("start_datetime");
+                        String endDateTime = booking.getString("end_datetime");
                         
-                        if (!startTime.isEmpty() && !endTime.isEmpty()) {
-                            timeSlots.add(new TimeSlot("Busy", startTime, endTime));
-                            Log.d(TAG, "Added Busy slot: " + startTime + " - " + endTime);
-                        }
-                    } catch (Exception e) {
-                        Log.e(TAG, "Error processing booking at index " + i + ": " + e.getMessage());
-                    }
-                }
-            }else {
-                //parsing api data
-                if (jsonMessage.has("todays_bookings")) {
-                    org.json.JSONArray todayBookings = jsonMessage.getJSONArray("todays_bookings");
-                    Log.d(TAG, "Found " + todayBookings.length() + " todays_bookings");
-
-                    for (int i = 0; i < todayBookings.length(); i++) {
-                        try {
-                            org.json.JSONObject booking = todayBookings.getJSONObject(i);
-                            String startTime = formatToLocalTime(booking.getString("start_datetime"));
-                            String endTime = formatToLocalTime(booking.getString("end_datetime"));
+                        // Check if this time slot is current or future
+                        if (isTimeSlotCurrentOrFuture(startDateTime, endDateTime)) {
+                            String startTime = formatToLocalTime(startDateTime);
+                            String endTime = formatToLocalTime(endDateTime);
 
                             if (!startTime.isEmpty() && !endTime.isEmpty()) {
                                 timeSlots.add(new TimeSlot("Busy", startTime, endTime));
                                 Log.d(TAG, "Added Busy slot: " + startTime + " - " + endTime);
                             }
-                        } catch (Exception e) {
-                            Log.e(TAG, "Error processing booking at index " + i + ": " + e.getMessage());
+                        } else {
+                            Log.d(TAG, "Skipped past Busy slot: " + startDateTime);
                         }
+                    } catch (Exception e) {
+                        Log.e(TAG, "Error processing booking at index " + i + ": " + e.getMessage());
                     }
                 }
+            }
 
-                // Process day_availability (Available slots)
-                if (jsonMessage.has("day_availability")) {
-                    org.json.JSONArray dayAvailability = jsonMessage.getJSONArray("day_availability");
-                    Log.d(TAG, "Found " + dayAvailability.length() + " day_availability slots");
+            // Process day_availability (Available slots)
+            if (jsonMessage.has("day_availability")) {
+                org.json.JSONArray dayAvailability = jsonMessage.getJSONArray("day_availability");
+                Log.d(TAG, "Found " + dayAvailability.length() + " day_availability slots");
 
-                    for (int i = 0; i < dayAvailability.length(); i++) {
-                        try {
-                            org.json.JSONObject availability = dayAvailability.getJSONObject(i);
-                            String startTime = formatToLocalTime(availability.getString("start_datetime"));
-                            String endTime = formatToLocalTime(availability.getString("end_datetime"));
+                for (int i = 0; i < dayAvailability.length(); i++) {
+                    try {
+                        org.json.JSONObject availability = dayAvailability.getJSONObject(i);
+                        String startDateTime = availability.getString("start_datetime");
+                        String endDateTime = availability.getString("end_datetime");
+                        
+                        // Check if this time slot is current or future
+                        if (isTimeSlotCurrentOrFuture(startDateTime, endDateTime)) {
+                            String startTime = formatToLocalTime(startDateTime);
+                            String endTime = formatToLocalTime(endDateTime);
 
                             if (!startTime.isEmpty() && !endTime.isEmpty()) {
                                 timeSlots.add(new TimeSlot("Available", startTime, endTime));
                                 Log.d(TAG, "Added Available slot: " + startTime + " - " + endTime);
                             }
-                        } catch (Exception e) {
-                            Log.e(TAG, "Error processing availability at index " + i + ": " + e.getMessage());
-                        }
-                    }
-                }
-            }
-
-            
-            // Process day_availability (Available slots)
-            if (jsonMessage.has("day_availability")) {
-                org.json.JSONArray dayAvailability = jsonMessage.getJSONArray("day_availability");
-                Log.d(TAG, "Found " + dayAvailability.length() + " day_availability slots");
-                
-                for (int i = 0; i < dayAvailability.length(); i++) {
-                    try {
-                        org.json.JSONObject availability = dayAvailability.getJSONObject(i);
-                        String startTime = formatToLocalTime(availability.getString("start_date"));
-                        String endTime = formatToLocalTime(availability.getString("end_date"));
-                        
-                        if (!startTime.isEmpty() && !endTime.isEmpty()) {
-                            timeSlots.add(new TimeSlot("Available", startTime, endTime));
-                            Log.d(TAG, "Added Available slot: " + startTime + " - " + endTime);
+                        } else {
+                            Log.d(TAG, "Skipped past Available slot: " + startDateTime);
                         }
                     } catch (Exception e) {
                         Log.e(TAG, "Error processing availability at index " + i + ": " + e.getMessage());
                     }
                 }
             }
+
             
             // Sort time slots by start time for better display
             if (!timeSlots.isEmpty()) {

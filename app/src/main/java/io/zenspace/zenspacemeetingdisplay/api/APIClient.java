@@ -22,6 +22,7 @@ public class APIClient {
                     .build();
 
             retrofit = new Retrofit.Builder()
+//                    .baseUrl("https://api-dev.zenspaceiot.com/")
                     .baseUrl("https://api.zenspaceiot.com/")
                     .addConverterFactory(GsonConverterFactory.create())
                     .client(client)

@@ -67,11 +67,23 @@ import io.zenspace.zenspacemeetingdisplay.adapter.TimeSlotAdapter;
 import io.zenspace.zenspacemeetingdisplay.api.APIClient;
 import io.zenspace.zenspacemeetingdisplay.api.APIInterface;
 import io.zenspace.zenspacemeetingdisplay.fcm.MessageEvent;
+import io.zenspace.zenspacemeetingdisplay.model.BaseResponse;
+import io.zenspace.zenspacemeetingdisplay.model.DisplayDetailsResponse;
+import io.zenspace.zenspacemeetingdisplay.model.DeviceInfo;
+import io.zenspace.zenspacemeetingdisplay.model.HeartbeatRequest;
+import io.zenspace.zenspacemeetingdisplay.model.MeetingSpaceAvailabilityResponse;
 import io.zenspace.zenspacemeetingdisplay.model.MeetingSpaceStatusRequest;
 import io.zenspace.zenspacemeetingdisplay.model.ScreenshotRequest;
+import io.zenspace.zenspacemeetingdisplay.model.ScreenshotUploadResponse;
 import io.zenspace.zenspacemeetingdisplay.model.TimeSlot;
+import io.zenspace.zenspacemeetingdisplay.model.ZenSpaceMeetingSpace;
 import io.zenspace.zenspacemeetingdisplay.utils.CommonUtils;
 import io.zenspace.zenspacemeetingdisplay.utils.Preferences;
+import io.zenspace.zenspacemeetingdisplay.websocket.WebSocketManager;
+import okhttp3.MediaType;
+import okhttp3.MultipartBody;
+import okhttp3.RequestBody;
+import org.json.JSONObject;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
@@ -120,6 +132,21 @@ public class MainActivity extends AppCompatActivity {
     private boolean isInternetAvailable = true;
     private Handler connectivityCheckHandler;
     private Runnable connectivityCheckRunnable;
+    
+    // API data
+    private DisplayDetailsResponse displayDetails;
+    private MeetingSpaceAvailabilityResponse availabilityData;
+    private Handler heartbeatHandler;
+    private Runnable heartbeatRunnable;
+    private static final long HEARTBEAT_INTERVAL = 45000; // 45 seconds
+    
+    // Availability refresh
+    private Handler availabilityRefreshHandler;
+    private Runnable availabilityRefreshRunnable;
+    private static final long AVAILABILITY_REFRESH_INTERVAL = 60000; // 60 seconds
+    
+    // WebSocket manager
+    private WebSocketManager webSocketManager;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -138,6 +165,12 @@ public class MainActivity extends AppCompatActivity {
         // Setup scheduled status updates
         startScheduledStatusUpdates();
         
+        // Start heartbeat mechanism
+        startHeartbeat();
+        
+        // Initialize and connect WebSocket
+        initializeWebSocket();
+        
         // Ask user if they want to enable kiosk mode
         //new Handler(Looper.getMainLooper()).postDelayed(this::askUserForKioskMode, 2000); // 2 second delay to allow app to fully load
         
@@ -145,19 +178,162 @@ public class MainActivity extends AppCompatActivity {
         startScreenKeepAlive();
     }
 
+    /**
+     * Load display data using new API
+     */
     private void loadDisplayData() {
-        String displayData = Preferences.get(MainActivity.this, Preferences.DISPLAY_DATA);
-        try {
-            if (!displayData.isEmpty()) {
-                // Try API first, if fails use existing logic
-                Log.i(TAG, "App startup: Trying API first, fallback to existing logic");
-                tryAPIFirstThenHandleMessage(displayData);
-            } else {
-                Log.w(TAG, "No stored display data found on app startup");
+        // Check if device is authenticated
+        if (!Preferences.isDeviceAuthenticated(this)) {
+            Log.w(TAG, "Device not authenticated, redirecting to verification");
+            Intent intent = new Intent(MainActivity.this, SplashScreenActivity.class);
+            startActivity(intent);
+            finish();
+            return;
+        }
+        
+        Log.i(TAG, "Loading display data from new API");
+        fetchDeviceConfig();
+    }
+    
+    /**
+     * Fetch display details from API
+     */
+    private void fetchDeviceConfig() {
+        // Get display ID from preferences
+        String displayId = Preferences.getDisplayId(this);
+        if (displayId == null || displayId.isEmpty()) {
+            Log.e(TAG, "Display ID not found in preferences");
+            showErrorState("Display not registered");
+            return;
+        }
+        
+        APIInterface apiService = APIClient.getClient(this).create(APIInterface.class);
+        Call<BaseResponse<DisplayDetailsResponse>> call = apiService.getDisplayDetails(displayId);
+        
+        call.enqueue(new Callback<BaseResponse<DisplayDetailsResponse>>() {
+            @Override
+            public void onResponse(@NonNull Call<BaseResponse<DisplayDetailsResponse>> call, @NonNull Response<BaseResponse<DisplayDetailsResponse>> response) {
+                if (response.isSuccessful() && response.body() != null) {
+                    BaseResponse<DisplayDetailsResponse> baseResponse = response.body();
+                    if (baseResponse.getSuccess() != null && baseResponse.getSuccess() && baseResponse.getData() != null) {
+                        displayDetails = baseResponse.getData();
+                        
+                        // Save display details to preferences
+                        Preferences.saveDeviceConfig(MainActivity.this, displayDetails);
+                        
+                        Log.i(TAG, "Display details loaded successfully. Display: " + displayDetails.getName());
+                        
+                        // Set timezone from meeting space
+                        if (displayDetails.getZenspaceMeetingSpace() != null && displayDetails.getZenspaceMeetingSpace().getTimezone() != null) {
+                            timezone = displayDetails.getZenspaceMeetingSpace().getTimezone();
+                            Log.i(TAG, "Timezone set to: " + timezone);
+                        }
+                        
+                        // Initialize UI with display details
+                        initializeUIWithDeviceConfig();
+                        
+                        // Fetch availability data using display ID
+                        if (displayDetails.getId() != null && !displayDetails.getId().isEmpty()) {
+                            fetchDisplayAvailability(displayDetails.getId());
+                        } else {
+                            Log.w(TAG, "Display ID not found");
+                            // Show default state
+                            showDefaultState();
+                        }
+                        
+                        // Connect WebSocket after config is loaded
+                        connectWebSocket();
+                    } else {
+                        Log.e(TAG, "Failed to get display details: " + baseResponse.getMessage());
+                        showErrorState("Failed to load display configuration");
+                    }
+                } else {
+                    Log.e(TAG, "Display details API call failed: " + response.code());
+                    showErrorState("Failed to connect to server");
+                }
             }
-        } catch (Exception e) {
-            Log.e(TAG, "Error during app startup data fetch: " + e.getMessage());
-            e.printStackTrace();
+
+            @Override
+            public void onFailure(Call<BaseResponse<DisplayDetailsResponse>> call, Throwable t) {
+                Log.e(TAG, "Display details API call failed: " + t.getMessage());
+                showErrorState("Network error: " + t.getMessage());
+            }
+        });
+    }
+    
+    /**
+     * Fetch display availability from API
+     */
+    private void fetchDisplayAvailability(String displayId) {
+        APIInterface apiService = APIClient.getClient(this).create(APIInterface.class);
+        Call<BaseResponse<MeetingSpaceAvailabilityResponse>> call = apiService.getDisplayAvailability(displayId);
+        
+        call.enqueue(new Callback<BaseResponse<MeetingSpaceAvailabilityResponse>>() {
+            @Override
+            public void onResponse(@NonNull Call<BaseResponse<MeetingSpaceAvailabilityResponse>> call, @NonNull Response<BaseResponse<MeetingSpaceAvailabilityResponse>> response) {
+                if (response.isSuccessful() && response.body() != null) {
+                    BaseResponse<MeetingSpaceAvailabilityResponse> baseResponse = response.body();
+                    if (baseResponse.getSuccess() != null && baseResponse.getSuccess() && baseResponse.getData() != null) {
+                        availabilityData = baseResponse.getData();
+                        
+                        Log.i(TAG, "Availability data loaded. Date: " + availabilityData.getDate());
+                        
+                        // Update UI with availability data
+                        updateUIWithAvailabilityData();
+                        
+                        // Start periodic refresh
+                        startAvailabilityRefresh();
+                    } else {
+                        Log.e(TAG, "Failed to get availability: " + baseResponse.getMessage());
+                    }
+                } else {
+                    Log.e(TAG, "Availability API call failed: " + response.code());
+                }
+            }
+
+            @Override
+            public void onFailure(Call<BaseResponse<MeetingSpaceAvailabilityResponse>> call, Throwable t) {
+                Log.e(TAG, "Availability API call failed: " + t.getMessage());
+            }
+        });
+    }
+    
+    /**
+     * Start periodic availability refresh
+     */
+    private void startAvailabilityRefresh() {
+        stopAvailabilityRefresh(); // Stop existing if any
+        
+        if (displayDetails == null || displayDetails.getZenspaceMeetingSpaceId() == null 
+                || displayDetails.getZenspaceMeetingSpaceId().isEmpty()) {
+            return;
+        }
+        
+        availabilityRefreshHandler = new Handler(Looper.getMainLooper());
+        availabilityRefreshRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (displayDetails != null && displayDetails.getId() != null && !displayDetails.getId().isEmpty()) {
+                    fetchDisplayAvailability(displayDetails.getId());
+                }
+                availabilityRefreshHandler.postDelayed(this, AVAILABILITY_REFRESH_INTERVAL);
+            }
+        };
+        
+        // Start refresh after initial interval
+        availabilityRefreshHandler.postDelayed(availabilityRefreshRunnable, AVAILABILITY_REFRESH_INTERVAL);
+        Log.i(TAG, "Availability refresh started");
+    }
+    
+    /**
+     * Stop periodic availability refresh
+     */
+    private void stopAvailabilityRefresh() {
+        if (availabilityRefreshHandler != null && availabilityRefreshRunnable != null) {
+            availabilityRefreshHandler.removeCallbacks(availabilityRefreshRunnable);
+            availabilityRefreshHandler = null;
+            availabilityRefreshRunnable = null;
+            Log.i(TAG, "Availability refresh stopped");
         }
     }
     
@@ -180,7 +356,11 @@ public class MainActivity extends AppCompatActivity {
                         isInternetAvailable = true;
                         runOnUiThread(() -> {
                             Log.i(TAG, "Internet connection restored");
-                            loadDisplayData(); // Reload data when internet is back
+                            fetchDeviceConfig(); // Reload data when internet is back
+                            // Reconnect WebSocket
+                            if (webSocketManager != null) {
+                                connectWebSocket();
+                            }
                         });
                     }
                 }
@@ -193,6 +373,10 @@ public class MainActivity extends AppCompatActivity {
                         runOnUiThread(() -> {
                             Log.w(TAG, "Internet connection lost");
                             showNoInternetState();
+                            // Disconnect WebSocket when internet is lost
+                            if (webSocketManager != null) {
+                                disconnectWebSocket();
+                            }
                         });
                     }
                 }
@@ -217,15 +401,23 @@ public class MainActivity extends AppCompatActivity {
             public void run() {
                 boolean currentInternetStatus = isNetworkAvailable();
                 
-                if (currentInternetStatus != isInternetAvailable) {
+                    if (currentInternetStatus != isInternetAvailable) {
                     isInternetAvailable = currentInternetStatus;
                     
                     if (isInternetAvailable) {
                         Log.i(TAG, "Internet connection restored");
-                        loadDisplayData(); // Reload data when internet is back
+                        fetchDeviceConfig(); // Reload data when internet is back
+                        // Reconnect WebSocket
+                        if (webSocketManager != null) {
+                            connectWebSocket();
+                        }
                     } else {
                         Log.w(TAG, "Internet connection lost");
                         showNoInternetState();
+                        // Disconnect WebSocket when internet is lost
+                        if (webSocketManager != null) {
+                            disconnectWebSocket();
+                        }
                     }
                 }
                 
@@ -250,6 +442,10 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 Log.w(TAG, "No internet connection");
                 showNoInternetState();
+                // Disconnect WebSocket when no internet
+                if (webSocketManager != null) {
+                    disconnectWebSocket();
+                }
             }
         }
     }
@@ -809,6 +1005,602 @@ public class MainActivity extends AppCompatActivity {
         setupLogoClickListener();
     }
     
+    /**
+     * Initialize UI with device configuration
+     */
+    private void initializeUIWithDeviceConfig() {
+        if (displayDetails == null) {
+            Log.e(TAG, "Device config is null, cannot initialize UI");
+            return;
+        }
+        
+        // Set layout based on image config
+        String imageConfig = displayDetails.getImageConfig();
+        if (imageConfig != null && imageConfig.contains("BG")) {
+            setContentView(R.layout.activity_main);
+        } else {
+            setContentView(R.layout.activity_main_with_ad);
+        }
+        
+        // Initialize views
+        initializeViews();
+        
+        // Apply window insets
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+            return insets;
+        });
+        
+        // Start time updates
+        startTimeUpdates();
+        
+        // Load images
+        loadImagesFromConfig();
+        
+        // Load QR code
+        loadQRCodeFromConfig();
+        
+        // Set meeting space name
+        setMeetingSpaceName();
+        
+        // Set meeting space capacity
+        setMeetingSpaceCapacity();
+        
+        // Hide/show fields based on config
+        applyDisplaySettings();
+    }
+    
+    /**
+     * Load images from device config
+     */
+    private void loadImagesFromConfig() {
+        // Load background/image
+        String imageUrl = displayDetails.getImageUrl();
+        if (imageUrl != null && !imageUrl.isEmpty()) {
+            ImageView imageView = findViewById(R.id.imageViewFull);
+            String imageConfig = displayDetails.getImageConfig();
+            
+            if (imageConfig != null && imageConfig.contains("FULL_IMAGE")) {
+                if (imageView != null) {
+                    imageView.setVisibility(VISIBLE);
+                    Glide.with(this)
+                            .load(imageUrl)
+                            .centerCrop()
+                            .into(imageView);
+                }
+            } else {
+                if (imageView != null) {
+                    imageView.setVisibility(GONE);
+                }
+                RelativeLayout mainLayout = findViewById(R.id.main);
+                if (mainLayout != null) {
+                    Glide.with(this)
+                            .asBitmap()
+                            .load(imageUrl)
+                            .centerCrop()
+                            .into(new com.bumptech.glide.request.target.CustomTarget<android.graphics.Bitmap>() {
+                                @Override
+                                public void onResourceReady(@NonNull android.graphics.Bitmap resource, com.bumptech.glide.request.transition.Transition<? super android.graphics.Bitmap> transition) {
+                                    android.graphics.drawable.BitmapDrawable bitmapDrawable = new android.graphics.drawable.BitmapDrawable(getResources(), resource);
+                                    mainLayout.setBackground(bitmapDrawable);
+                                }
+
+                                @Override
+                                public void onLoadCleared(android.graphics.drawable.Drawable placeholder) {
+                                }
+                            });
+                }
+            }
+        }
+        
+        // Load logo
+        String logoUrl = displayDetails.getLogoUrl();
+        if (logoUrl != null && !logoUrl.isEmpty()) {
+            ImageView logoView = findViewById(R.id.logo);
+            if (logoView != null) {
+                Glide.with(this)
+                        .load(logoUrl)
+                        .centerCrop()
+                        .into(logoView);
+            }
+        }
+    }
+    
+    /**
+     * Load QR code from device config
+     */
+    private void loadQRCodeFromConfig() {
+        String bookingUrl = displayDetails.getBookingUrl();
+        if (bookingUrl == null || bookingUrl.isEmpty()) {
+            // Try to get from meeting space
+            ZenSpaceMeetingSpace meetingSpace = displayDetails.getZenspaceMeetingSpace();
+            if (meetingSpace != null && meetingSpace.getBookingUrl() != null) {
+                bookingUrl = meetingSpace.getBookingUrl();
+            }
+        }
+        
+        if (bookingUrl != null && !bookingUrl.isEmpty() && qrCode != null) {
+            final String finalBookingUrl = bookingUrl; // Make final for lambda
+            qrCode.post(() -> {
+                int width = qrCode.getWidth();
+                int height = qrCode.getHeight();
+                int size = (int)(Math.min(width, height) * 1.2);
+                qrCode.setImageBitmap(CommonUtils.generateQRCode(finalBookingUrl, 1000));
+            });
+        }
+    }
+    
+    /**
+     * Set meeting space name
+     */
+    private void setMeetingSpaceName() {
+        if (meetingPodName == null) return;
+        
+        ZenSpaceMeetingSpace meetingSpace = displayDetails.getZenspaceMeetingSpace();
+        if (meetingSpace != null && meetingSpace.getName() != null) {
+            meetingPodName.setText(meetingSpace.getName());
+        } else if (displayDetails.getName() != null) {
+            meetingPodName.setText(displayDetails.getName());
+        }
+        
+        // Hide if not configured to show
+        if (displayDetails.getShowMeetingSpaceName() != null && !displayDetails.getShowMeetingSpaceName()) {
+            meetingPodName.setVisibility(GONE);
+        }
+    }
+    
+    /**
+     * Set meeting space capacity
+     */
+    private void setMeetingSpaceCapacity() {
+        if (textViewCapacity == null) return;
+        
+        ZenSpaceMeetingSpace meetingSpace = displayDetails.getZenspaceMeetingSpace();
+        if (meetingSpace != null && meetingSpace.getCapacity() != null) {
+            textViewCapacity.setText(String.format("Capacity: %d People", meetingSpace.getCapacity()));
+            textViewCapacity.setVisibility(VISIBLE);
+        } else {
+            textViewCapacity.setVisibility(GONE);
+        }
+    }
+    
+    /**
+     * Apply display settings from config
+     */
+    private void applyDisplaySettings() {
+        // Meeting space name visibility is handled in setMeetingSpaceName()
+        // Other settings will be applied when availability data is loaded
+    }
+    
+    /**
+     * Update UI with availability data
+     */
+    private void updateUIWithAvailabilityData() {
+        if (availabilityData == null) {
+            Log.w(TAG, "Availability data is null");
+            return;
+        }
+        
+        // Update state display
+        handleAvailabilityState();
+        
+        // Update time slots
+        updateTimeSlotsFromAvailability();
+        
+        // Update availability duration/status text
+        updateAvailabilityText();
+    }
+    
+    /**
+     * Handle availability state based on availability data
+     */
+    private void handleAvailabilityState() {
+        if (displayDetails == null || displayDetails.getZenspaceMeetingSpace() == null) return;
+        
+        View overlay = findViewById(R.id.overlay);
+        if (overlay == null) return;
+        
+        // Get status from API response
+        String status = displayDetails.getZenspaceMeetingSpace().getStatus();
+        if (status == null || status.isEmpty()) {
+            Log.w(TAG, "Status not found in API response, using default");
+            overlay.setBackgroundResource(R.drawable.background_green_overlay);
+            setFieldsData("Available", "");
+            return;
+        }
+        
+        // Map status to UI state
+        status = status.toLowerCase();
+        String bookedUntil = availabilityData != null ? availabilityData.getBookedUntilEndTime() : null;
+        String availableUntil = availabilityData != null ? availabilityData.getAvailableUntilEndTime() : null;
+        String nextAvailable = availabilityData != null ? availabilityData.getNextAvailableTime() : null;
+        
+        switch (status) {
+            case "available_now":
+                overlay.setBackgroundResource(R.drawable.background_green_overlay);
+                if (availableUntil != null && !availableUntil.isEmpty()) {
+                    String formattedUntil = formatToLocalTime(availableUntil);
+                    setFieldsData("Available Now", formattedUntil != null ? "available until " + formattedUntil : "");
+                } else {
+                    setFieldsData("Available Now", "");
+                }
+                break;
+                
+            case "in_use":
+            case "reserved":
+                overlay.setBackgroundResource(R.drawable.background_yellow_overlay);
+                if (bookedUntil != null && !bookedUntil.isEmpty()) {
+                    String formattedUntil = formatToLocalTime(bookedUntil);
+                    setFieldsData("In-Use Now", formattedUntil != null ? "booked until " + formattedUntil : "");
+                } else {
+                    setFieldsData("In-Use Now", "");
+                }
+                break;
+            case "in-maintenance":
+                if (bookedUntil != null && !bookedUntil.isEmpty()) {
+                    String formattedUntil = formatToLocalTime(bookedUntil);
+                    setFieldsData("In-Maintenance Now", String.format("in service until %s", formattedUntil));
+                    findViewById(R.id.overlay).setBackgroundResource(R.drawable.background_red_overlay);
+                } else {
+                    setFieldsData("In-Maintenance Now", "");
+                    findViewById(R.id.overlay).setBackgroundResource(R.drawable.background_red_overlay);
+                }
+                break;
+            case "not_available":
+                overlay.setBackgroundResource(R.drawable.background_red_overlay);
+                setFieldsData("Not Available", "not available for the day");
+                break;
+                
+            case "available_at":
+                overlay.setBackgroundResource(R.drawable.background_green_overlay);
+                if (nextAvailable != null && !nextAvailable.isEmpty()) {
+                    String formattedNext = formatToLocalTime(nextAvailable);
+                    setFieldsData("Available At", formattedNext);
+                } else {
+                    setFieldsData("Available", "");
+                }
+                break;
+                
+            default:
+                // Default to available for unknown status
+                Log.w(TAG, "Unknown status: " + status);
+                overlay.setBackgroundResource(R.drawable.background_green_overlay);
+                setFieldsData("Available", "");
+                break;
+        }
+    }
+    
+    /**
+     * Update availability text based on config and data
+     */
+    private void updateAvailabilityText() {
+        if (availabilityDuration == null || displayDetails == null || availabilityData == null) return;
+        
+        String availableUntil = availabilityData.getAvailableUntilEndTime();
+        String bookedUntil = availabilityData.getBookedUntilEndTime();
+        
+        // Show available until if configured
+        if (displayDetails.getShowAvailableUntilEndTime() != null && displayDetails.getShowAvailableUntilEndTime() 
+                && availableUntil != null && !availableUntil.isEmpty()) {
+            String formatted = formatToLocalTime(availableUntil);
+            if (formatted != null && !formatted.isEmpty()) {
+//                availabilityDuration.setText("available until " + formatted);
+                availabilityDuration.setVisibility(VISIBLE);
+                return;
+            }
+        }
+        
+        // Show booked until if configured
+        if (displayDetails.getShowBookedUntilEndTime() != null && displayDetails.getShowBookedUntilEndTime() 
+                && bookedUntil != null && !bookedUntil.isEmpty()) {
+            String formatted = formatToLocalTime(bookedUntil);
+            if (formatted != null && !formatted.isEmpty()) {
+                availabilityDuration.setText("booked until " + formatted);
+                availabilityDuration.setVisibility(VISIBLE);
+                return;
+            }
+        }
+        
+        // Hide if nothing to show
+        availabilityDuration.setVisibility(GONE);
+    }
+    
+    /**
+     * Update time slots from availability response
+     */
+    private void updateTimeSlotsFromAvailability() {
+        if (availabilityData == null || availabilityData.getTimeSlots() == null) {
+            return;
+        }
+        
+        List<TimeSlot> timeSlots = new ArrayList<>();
+        
+        // Get current date to build full datetime strings
+        String date = availabilityData.getDate();
+        if (date == null || date.isEmpty()) {
+            // Use today's date if not provided
+            SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
+            date = dateFormat.format(new Date());
+        }
+        
+        for (MeetingSpaceAvailabilityResponse.TimeSlot apiSlot : availabilityData.getTimeSlots()) {
+            String startTimeStr = apiSlot.getStartTime();
+            String endTimeStr = apiSlot.getEndTime();
+            String status = apiSlot.getStatus();
+            
+            if (startTimeStr != null && !startTimeStr.isEmpty() && endTimeStr != null && !endTimeStr.isEmpty()) {
+                // Build full datetime strings for formatting
+                String startDateTime = date + "T" + startTimeStr;
+                String endDateTime = date + "T" + endTimeStr;
+                
+                // Format times for display
+                String startTime = formatTimeFromString(startTimeStr);
+                String endTime = formatTimeFromString(endTimeStr);
+                
+                if (startTime != null && !startTime.isEmpty() && endTime != null && !endTime.isEmpty()) {
+                    String slotType = "booked".equalsIgnoreCase(status) ? "Busy" : "Available";
+                    timeSlots.add(new TimeSlot(slotType, startTime, endTime));
+                }
+            }
+        }
+        
+        // Sort time slots by start time
+        if (!timeSlots.isEmpty()) {
+            timeSlots.sort((slot1, slot2) -> {
+                try {
+                    SimpleDateFormat sdf = new SimpleDateFormat("h:mm a", Locale.getDefault());
+                    Date time1 = sdf.parse(slot1.getTimeFrom());
+                    Date time2 = sdf.parse(slot2.getTimeFrom());
+                    return time1.compareTo(time2);
+                } catch (Exception e) {
+                    Log.e(TAG, "Error sorting time slots: " + e.getMessage());
+                    return 0;
+                }
+            });
+        }
+        
+        // Update adapter
+        if (timeSlotAdapter != null) {
+            timeSlotAdapter.updateTimeSlots(timeSlots);
+        }
+    }
+    
+    /**
+     * Format time string (HH:mm:ss) to local time format (h:mm a)
+     */
+    private String formatTimeFromString(String timeStr) {
+        if (timeStr == null || timeStr.isEmpty()) {
+            return "";
+        }
+        
+        try {
+            // Parse time string (HH:mm:ss or HH:mm)
+            String[] parts = timeStr.split(":");
+            if (parts.length >= 2) {
+                int hour = Integer.parseInt(parts[0]);
+                int minute = Integer.parseInt(parts[1]);
+                
+                Calendar cal = Calendar.getInstance();
+                cal.set(Calendar.HOUR_OF_DAY, hour);
+                cal.set(Calendar.MINUTE, minute);
+                cal.set(Calendar.SECOND, 0);
+                
+                SimpleDateFormat timeFormat = new SimpleDateFormat("h:mm a", Locale.getDefault());
+                return timeFormat.format(cal.getTime());
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error formatting time: " + e.getMessage());
+        }
+        
+        return timeStr;
+    }
+    
+    /**
+     * Show default state when no meeting space is linked
+     */
+    private void showDefaultState() {
+        View overlay = findViewById(R.id.overlay);
+        if (overlay != null) {
+            overlay.setBackgroundResource(R.drawable.background_grey_overlay);
+        }
+        setFieldsData("Not Assigned", "No meeting space linked");
+    }
+    
+    /**
+     * Show error state
+     */
+    private void showErrorState(String message) {
+        View overlay = findViewById(R.id.overlay);
+        if (overlay != null) {
+            overlay.setBackgroundResource(R.drawable.background_grey_overlay);
+        }
+        setFieldsData("Error", message);
+    }
+    
+    /**
+     * Start heartbeat mechanism
+     */
+    private void startHeartbeat() {
+        stopHeartbeat(); // Stop existing if any
+        
+        heartbeatHandler = new Handler(Looper.getMainLooper());
+        heartbeatRunnable = new Runnable() {
+            @Override
+            public void run() {
+                sendHeartbeat();
+                heartbeatHandler.postDelayed(this, HEARTBEAT_INTERVAL);
+            }
+        };
+        
+        // Send first heartbeat immediately
+        heartbeatHandler.post(heartbeatRunnable);
+        Log.i(TAG, "Heartbeat mechanism started");
+    }
+    
+    /**
+     * Stop heartbeat mechanism
+     */
+    private void stopHeartbeat() {
+        if (heartbeatHandler != null && heartbeatRunnable != null) {
+            heartbeatHandler.removeCallbacks(heartbeatRunnable);
+            heartbeatHandler = null;
+            heartbeatRunnable = null;
+            Log.i(TAG, "Heartbeat mechanism stopped");
+        }
+    }
+    
+    /**
+     * Send heartbeat to server
+     */
+    private void sendHeartbeat() {
+        // Create device info
+        DeviceInfo deviceInfo = createDeviceInfo();
+        HeartbeatRequest request = new HeartbeatRequest(deviceInfo);
+        
+        APIInterface apiService = APIClient.getClient(this).create(APIInterface.class);
+        Call<BaseResponse<io.zenspace.zenspacemeetingdisplay.model.HeartbeatResponse>> call = apiService.sendHeartbeat(request);
+        
+        call.enqueue(new Callback<BaseResponse<io.zenspace.zenspacemeetingdisplay.model.HeartbeatResponse>>() {
+            @Override
+            public void onResponse(@NonNull Call<BaseResponse<io.zenspace.zenspacemeetingdisplay.model.HeartbeatResponse>> call, @NonNull Response<BaseResponse<io.zenspace.zenspacemeetingdisplay.model.HeartbeatResponse>> response) {
+                if (response.isSuccessful()) {
+                    Log.d(TAG, "Heartbeat sent successfully");
+                } else {
+                    Log.w(TAG, "Heartbeat failed: " + response.code());
+                }
+            }
+
+            @Override
+            public void onFailure(Call<BaseResponse<io.zenspace.zenspacemeetingdisplay.model.HeartbeatResponse>> call, Throwable t) {
+                Log.w(TAG, "Heartbeat failed: " + t.getMessage());
+            }
+        });
+    }
+    
+    /**
+     * Create DeviceInfo object with current device information
+     */
+    private DeviceInfo createDeviceInfo() {
+        DeviceInfo deviceInfo = new DeviceInfo();
+        deviceInfo.setPlatform("android");
+        deviceInfo.setModel(Build.MODEL);
+        deviceInfo.setOs("Android");
+        deviceInfo.setOsVersion(Build.VERSION.RELEASE);
+        
+        try {
+            String appVersion = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            deviceInfo.setAppVersion(appVersion);
+        } catch (Exception e) {
+            deviceInfo.setAppVersion("1.0.0");
+        }
+        
+        return deviceInfo;
+    }
+    
+    /**
+     * Initialize WebSocket connection
+     */
+    private void initializeWebSocket() {
+        webSocketManager = WebSocketManager.getInstance(this);
+        webSocketManager.setListener(new WebSocketManager.WebSocketListener() {
+            @Override
+            public void onConnected() {
+                Log.i(TAG, "WebSocket connected successfully");
+                runOnUiThread(() -> {
+                    // WebSocket connected, ready to receive events
+                    Log.i(TAG, "Websocket event triggered");
+                    refreshAllScreenData();
+                });
+            }
+            
+            @Override
+            public void onDisconnected() {
+                Log.w(TAG, "WebSocket disconnected");
+            }
+            
+            @Override
+            public void onConnectionError(String error) {
+                Log.e(TAG, "WebSocket connection error: " + error);
+                // Attempt to reconnect after delay
+                new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                    if (webSocketManager != null && !webSocketManager.isConnected()) {
+                        webSocketManager.reconnect();
+                    }
+                }, 5000);
+            }
+            
+            @Override
+            public void onWebhookReceived(JSONObject data) {
+                Log.i(TAG, "Webhook received via WebSocket: " + data.toString());
+                // Refresh all screen data when webhook is received
+                runOnUiThread(() -> {
+                    refreshAllScreenData();
+                });
+            }
+            
+            @Override
+            public void onWebhookProcessed(JSONObject data) {
+                Log.i(TAG, "Webhook processed via WebSocket: " + data.toString());
+                // Refresh all screen data when webhook is processed
+                runOnUiThread(() -> {
+                    refreshAllScreenData();
+                });
+            }
+            
+            @Override
+            public void onScreenshotRequest(JSONObject data) {
+                Log.i(TAG, "Screenshot request received via WebSocket: " + data.toString());
+                // Handle screenshot request
+                runOnUiThread(() -> {
+                    try {
+                        captureScreenShotAndUpload();
+                    } catch (JSONException e) {
+                        Log.e(TAG, "Error capturing screenshot: " + e.getMessage());
+                    }
+                });
+            }
+        });
+    }
+    
+    /**
+     * Connect to WebSocket
+     */
+    private void connectWebSocket() {
+        if (webSocketManager != null && !webSocketManager.isConnected()) {
+            Log.i(TAG, "Connecting to WebSocket...");
+            webSocketManager.connect();
+        } else if (webSocketManager != null && webSocketManager.isConnected()) {
+            Log.d(TAG, "WebSocket already connected");
+        }
+    }
+    
+    /**
+     * Disconnect from WebSocket
+     */
+    private void disconnectWebSocket() {
+        if (webSocketManager != null) {
+            webSocketManager.disconnect();
+            Log.i(TAG, "WebSocket disconnected");
+        }
+    }
+    
+    /**
+     * Refresh all screen data
+     * Called when WebSocket receives any trigger event
+     */
+    private void refreshAllScreenData() {
+        Log.i(TAG, "Refreshing all screen data from WebSocket trigger");
+        
+        // Refresh device config
+        fetchDeviceConfig();
+        
+        // If availability data exists, refresh it too
+        if (displayDetails != null && displayDetails.getId() != null && !displayDetails.getId().isEmpty()) {
+            fetchDisplayAvailability(displayDetails.getId());
+        }
+    }
+    
     private void setupLogoClickListener() {
         ImageView logo = findViewById(R.id.logo);
         if (logo != null) {
@@ -920,6 +1712,15 @@ public class MainActivity extends AppCompatActivity {
             timeHandler.removeCallbacks(timeRunnable);
         }
         
+        // Stop heartbeat mechanism
+        stopHeartbeat();
+        
+        // Stop availability refresh
+        stopAvailabilityRefresh();
+        
+        // Disconnect WebSocket
+        disconnectWebSocket();
+        
         // Cancel scheduled status update timers
         cancelScheduledUpdates();
         
@@ -974,26 +1775,45 @@ public class MainActivity extends AppCompatActivity {
         Toast.makeText(this, "Screenshot request received.", Toast.LENGTH_SHORT).show();
         View rootView = getWindow().getDecorView().getRootView();
         Bitmap screenshot = CommonUtils.getScreenshotFromView(rootView);
-        String base64Image = CommonUtils.convertBitmapToBase64(screenshot);
-        String displayData = Preferences.get(this, Preferences.DISPLAY_DATA);
-        JSONObject stateMsg = new JSONObject(displayData);
-        String meetingSpaceId = stateMsg.optString("device_id");
-        ScreenshotRequest request = new ScreenshotRequest(meetingSpaceId, base64Image);
-        String token = Preferences.get(MainActivity.this, Preferences.KEY_FCM_TOKEN);
-        APIInterface apiService = APIClient.getClient().create(APIInterface.class);
-        Call<Void> call = apiService.uploadScreenshot(token, request);
-        call.enqueue(new retrofit2.Callback<Void>() {
+        
+        // Convert bitmap to byte array
+        java.io.ByteArrayOutputStream byteArrayOutputStream = new java.io.ByteArrayOutputStream();
+        screenshot.compress(Bitmap.CompressFormat.JPEG, 90, byteArrayOutputStream);
+        byte[] imageBytes = byteArrayOutputStream.toByteArray();
+        
+        // Create multipart request body
+        RequestBody requestFile = RequestBody.create(
+                MediaType.parse("image/jpeg"), 
+                imageBytes
+        );
+        MultipartBody.Part filePart = MultipartBody.Part.createFormData(
+                "file", 
+                "screenshot.jpg", 
+                requestFile
+        );
+        
+        // Optional: Add captured_at timestamp
+        String capturedAt = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+                .format(new Date());
+        
+        // Note: Authorization header will be added automatically by AuthInterceptor
+        APIInterface apiService = APIClient.getClient(this).create(APIInterface.class);
+        Call<BaseResponse<ScreenshotUploadResponse>> call = apiService.uploadScreenshot(filePart, capturedAt);
+        call.enqueue(new retrofit2.Callback<BaseResponse<ScreenshotUploadResponse>>() {
             @Override
-            public void onResponse(@NonNull Call<Void> call, @NonNull retrofit2.Response<Void> response) {
-                Toast.makeText(MainActivity.this, "Screenshot uploaded successfully!", Toast.LENGTH_SHORT).show();
+            public void onResponse(@NonNull Call<BaseResponse<ScreenshotUploadResponse>> call, @NonNull retrofit2.Response<BaseResponse<ScreenshotUploadResponse>> response) {
+                if (response.isSuccessful() && response.body() != null) {
+                    Toast.makeText(MainActivity.this, "Screenshot uploaded successfully!", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(MainActivity.this, "Failed to upload screenshot, Error "+response.body(), Toast.LENGTH_SHORT).show();
+                }
             }
 
             @Override
-            public void onFailure(Call<Void> call, Throwable t) {
+            public void onFailure(Call<BaseResponse<ScreenshotUploadResponse>> call, Throwable t) {
                 Toast.makeText(MainActivity.this, "Error uploading screenshot: "+t.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
-
     }
 
 
@@ -1429,123 +2249,35 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Legacy method - No longer used with new API
+     * Status updates are now handled via WebSocket and periodic availability refresh
+     */
+    @Deprecated
     private void postMeetingSpaceStatus() {
-        try {
-            String displayData = Preferences.get(this, Preferences.DISPLAY_DATA);
-            JSONObject stateMsg = new JSONObject(displayData);
-            String meetingSpaceId = stateMsg.optString("id");
-
-            if (meetingSpaceId.isEmpty()) {
-                Log.e(TAG, "Meeting space ID (Android ID) is null or empty");
-                return;
-            }
-
-            if (displayData == null || displayData.isEmpty()) {
-                Log.w(TAG, "Display data is null or empty, skipping update");
-                return;
-            }
-
-            MeetingSpaceStatusRequest request = new MeetingSpaceStatusRequest(meetingSpaceId, stateMsg);
-            // Print the JSON data being sent
-            Log.i(TAG, "=== MEETING SPACE STATUS REQUEST ===");
-            Log.i(TAG, "Meeting Space ID: " + meetingSpaceId);
-            Log.i(TAG, "State Message JSON: " + stateMsg.toString());
-            Log.i(TAG, "=====================================");
-
-            APIInterface apiService = APIClient.getClient().create(APIInterface.class);
-
-            Call<Void> call = apiService.updateMeetingSpaceStatus(request);
-            call.enqueue(new Callback<Void>() {
-                @Override
-                public void onResponse(Call<Void> call, Response<Void> response) {
-                    if (response.isSuccessful()) {
-                        Log.i(TAG, "Meeting space status posted successfully for device: " + meetingSpaceId);
-                    } else {
-                        Log.e(TAG, "Meeting space status update failed with response code: " + response.code());
-                        if (response.errorBody() != null) {
-
-                            Log.e(TAG, "Error body: " + response.errorBody().toString());
-                        }
-                    }
-                }
-
-                @Override
-                public void onFailure(Call<Void> call, Throwable t) {
-                    Log.e(TAG, "Meeting space status API call failed: " + t.getMessage());
-                }
-            });
-        } catch (Exception e) {
-            Log.e(TAG, "Error parsing display data as JSON: " + e.getMessage());
-        }
+        Log.d(TAG, "postMeetingSpaceStatus called but deprecated - using WebSocket for updates");
+        // This method is deprecated. Status updates are now handled via:
+        // 1. WebSocket events (webhook.received, webhook.processed)
+        // 2. Periodic availability refresh
     }
     
     /**
      * Try API first, if fails use existing logic (unchanged)
      */
+    /**
+     * Legacy method - No longer used with new API
+     * Data is now fetched via getDeviceConfig() and getMeetingSpaceAvailability()
+     */
+    @Deprecated
     private void tryAPIFirstThenHandleMessage(String messageData) throws JSONException{
-        try {
-            // Get Firebase token from preferences
-            String firebaseToken = Preferences.get(this, Preferences.KEY_FCM_TOKEN);
-            if (firebaseToken.isEmpty()) {
-                Log.d(TAG, "Firebase token not found, using existing logic");
-                handleMessageEvent(messageData);
-                return;
-            }
-
-            // Extract meeting space ID from message data
-            JSONObject messageJson = new JSONObject(messageData);
-            String meetingSpaceId = messageJson.optString("id");
-            
-            if (meetingSpaceId.isEmpty()) {
-                Log.d(TAG, "Meeting space ID not found, using existing logic");
-                handleMessageEvent(messageData);
-                return;
-            }
-
-            Log.i(TAG, "Trying API first for meeting space ID: " + meetingSpaceId);
-            
-            APIInterface apiService = APIClient.getClient().create(APIInterface.class);
-            Call<com.google.gson.JsonObject> call = apiService.getMeetingSpaceDetails(firebaseToken, meetingSpaceId);
-            
-            call.enqueue(new Callback<com.google.gson.JsonObject>() {
-                @Override
-                public void onResponse(Call<com.google.gson.JsonObject> call, Response<com.google.gson.JsonObject> response) {
-                    if (response.isSuccessful() && response.body() != null) {
-                        try {
-                            // Convert Gson JsonObject to JSONObject for compatibility
-                            String jsonString = response.body().toString();
-                            JSONObject apiData = new JSONObject(jsonString);
-                            
-                            Log.i(TAG, "API call successful, merging API data with message data");
-                            
-                            // Create merged data by combining message data with API arrays
-                            JSONObject mergedData = mergeMessageDataWithAPI(messageData, apiData);
-                            
-                            Log.i(TAG, "Merged data: " + mergedData.toString());
-                            // Save the merged data to preferences
-                            Preferences.save(MainActivity.this, Preferences.DISPLAY_DATA, mergedData.toString());
-                            handleMessageEvent(mergedData.toString());
-                        } catch (JSONException e) {
-                            Log.e(TAG, "Error parsing API response, using existing logic: " + e.getMessage());
-                            handleMessageEvent(messageData);
-                        }
-                    } else {
-                        Log.d(TAG, "API call failed with response code: " + response.code() + ", using existing logic");
-                        handleMessageEvent(messageData);
-                    }
-                }
-
-                @Override
-                public void onFailure(Call<com.google.gson.JsonObject> call, Throwable t) {
-                    Log.d(TAG, "API call failed, using existing logic: " + t.getMessage());
-                    handleMessageEvent(messageData);
-                }
-            });
-            
-        } catch (Exception e) {
-            Log.e(TAG, "Error in API call, using existing logic: " + e.getMessage());
-            handleMessageEvent(messageData);
-        }
+        Log.d(TAG, "tryAPIFirstThenHandleMessage called but deprecated - using new API methods");
+        // This method is deprecated. Data is now fetched via:
+        // 1. fetchDeviceConfig() - Gets device configuration
+        // 2. fetchMeetingSpaceAvailability() - Gets availability data
+        // 3. WebSocket events trigger refreshAllScreenData()
+        
+        // For backward compatibility, refresh data using new API
+        refreshAllScreenData();
     }
     
     /**
@@ -1590,20 +2322,18 @@ public class MainActivity extends AppCompatActivity {
      */
     public void triggerStatusUpdate() {
         Log.i(TAG, "Manually triggering status update");
-        postMeetingSpaceStatus();
+        // Refresh availability data
+        if (displayDetails != null && displayDetails.getId() != null && !displayDetails.getId().isEmpty()) {
+            fetchDisplayAvailability(displayDetails.getId());
+        }
     }
     
     /**
-     * Refresh data - try API first, fallback to existing logic
+     * Refresh data from API
      */
-    public void refreshDataFromAPI() throws JSONException {
-        String displayData = Preferences.get(this, Preferences.DISPLAY_DATA);
-        if (!displayData.isEmpty()) {
-            Log.i(TAG, "Refreshing data - trying API first, fallback to existing logic");
-            tryAPIFirstThenHandleMessage(displayData);
-        } else {
-            Log.w(TAG, "No stored data available for refresh");
-        }
+    public void refreshDataFromAPI() {
+        Log.i(TAG, "Refreshing data from API");
+        fetchDeviceConfig();
     }
     
     /**

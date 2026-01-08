@@ -5,6 +5,7 @@ import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.Editable;
@@ -26,14 +27,12 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.google.firebase.messaging.FirebaseMessaging;
-
 import io.zenspace.zenspacemeetingdisplay.api.APIClient;
 import io.zenspace.zenspacemeetingdisplay.api.APIInterface;
-import io.zenspace.zenspacemeetingdisplay.model.CreateDeviceRequest;
-import io.zenspace.zenspacemeetingdisplay.model.CreateDeviceResponse;
-import io.zenspace.zenspacemeetingdisplay.model.VerifyCustomerRequest;
-import io.zenspace.zenspacemeetingdisplay.model.VerifyCustomerResponse;
+import io.zenspace.zenspacemeetingdisplay.model.BaseResponse;
+import io.zenspace.zenspacemeetingdisplay.model.DeviceInfo;
+import io.zenspace.zenspacemeetingdisplay.model.VerifyDisplayRequest;
+import io.zenspace.zenspacemeetingdisplay.model.VerifyDisplayResponse;
 import io.zenspace.zenspacemeetingdisplay.utils.Preferences;
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -69,14 +68,13 @@ public class DeviceRegistrationActivity extends AppCompatActivity {
             return insets;
         });
 
-        //check if customer already registered
-        String registrationCode = Preferences.get(DeviceRegistrationActivity.this, Preferences.REGISTRATION_CODE);
-        if(!registrationCode.isEmpty()){
-            Intent intent = new Intent(DeviceRegistrationActivity.this, DeviceRegistration2Activity.class);
+        // Check if device is already verified
+        if (Preferences.isDeviceAuthenticated(DeviceRegistrationActivity.this)) {
+            // Device already verified, go to MainActivity
+            Intent intent = new Intent(DeviceRegistrationActivity.this, MainActivity.class);
             startActivity(intent);
             finish();
         }
-
     }
     
     /**
@@ -136,94 +134,110 @@ public class DeviceRegistrationActivity extends AppCompatActivity {
     }
     
     private void verifyOTP() {
-        String otpString = et.getText().toString();
-        if (otpString.length() == 6) {
-            verifyCustomer(otpString);
+        String verificationCode = et.getText().toString().trim();
+        if (verificationCode.length() == 6) {
+            verifyDisplay(verificationCode);
         } else {
-            android.widget.Toast.makeText(this, "Please enter complete 6-character OTP", android.widget.Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Please enter complete 6-digit verification code", Toast.LENGTH_SHORT).show();
         }
     }
 
-    private void verifyCustomer(String customerIdentifier) {
+    /**
+     * Verify display using 6-digit code and get device token
+     */
+    private void verifyDisplay(String verificationCode) {
         progressBar.setVisibility(VISIBLE);
-        APIInterface apiService = APIClient.getClient().create(APIInterface.class);
-
-        VerifyCustomerRequest request = new VerifyCustomerRequest(customerIdentifier);
-        Call<VerifyCustomerResponse> call = apiService.verifyCustomer(request);
-        call.enqueue(new Callback<>() {
+        verifyButton.setEnabled(false);
+        
+        // Create device info
+        DeviceInfo deviceInfo = createDeviceInfo();
+        
+        // Create verify request
+        VerifyDisplayRequest request = new VerifyDisplayRequest(verificationCode, deviceInfo);
+        
+        APIInterface apiService = APIClient.getClient(DeviceRegistrationActivity.this).create(APIInterface.class);
+        Call<BaseResponse<VerifyDisplayResponse>> call = apiService.verifyDisplay(request);
+        
+        call.enqueue(new Callback<BaseResponse<VerifyDisplayResponse>>() {
             @Override
-            public void onResponse(@NonNull Call<VerifyCustomerResponse> call, @NonNull Response<VerifyCustomerResponse> response) {
+            public void onResponse(@NonNull Call<BaseResponse<VerifyDisplayResponse>> call, @NonNull Response<BaseResponse<VerifyDisplayResponse>> response) {
+                progressBar.setVisibility(GONE);
+                verifyButton.setEnabled(true);
+                
                 if (response.isSuccessful() && response.body() != null) {
-                    VerifyCustomerResponse verifyResponse = response.body();
-                    if (verifyResponse.isExists()) {
-                        // Handle customer exists scenario
-                        FirebaseMessaging.getInstance().getToken()
-                                .addOnCompleteListener(task -> {
-                                    if (!task.isSuccessful()) {
-                                        progressBar.setVisibility(GONE);
-                                        Log.w("FCM ANDROID", "Fetching FCM token failed", task.getException());
-                                        Toast.makeText(DeviceRegistrationActivity.this, "Something Went Wrong. Try Again", Toast.LENGTH_SHORT).show();
-                                        return;
-                                    }
-                                    String token = task.getResult();
-                                    String androidID = Secure.getString(DeviceRegistrationActivity.this.getContentResolver(), Secure.ANDROID_ID);
-                                    createDevice(androidID, verifyResponse.getId(), token);
-                                });
+                    BaseResponse<VerifyDisplayResponse> baseResponse = response.body();
+                    
+                    if (baseResponse.getSuccess() != null && baseResponse.getSuccess() && baseResponse.getData() != null) {
+                        VerifyDisplayResponse verifyResponse = baseResponse.getData();
+                        
+                        // Save verification response data
+                        Preferences.saveVerificationResponse(DeviceRegistrationActivity.this, verifyResponse);
+                        
+                        Log.i(TAG, "Display verified successfully. Display ID: " + verifyResponse.getId());
+                        Log.i(TAG, "Device token saved");
+                        
+                        Toast.makeText(DeviceRegistrationActivity.this, "Display verified successfully!", Toast.LENGTH_SHORT).show();
+                        
+                        // Navigate to MainActivity
+                        Intent intent = new Intent(DeviceRegistrationActivity.this, MainActivity.class);
+                        startActivity(intent);
+                        finish();
                     } else {
-                        progressBar.setVisibility(GONE);
-                        // Handle customer not found scenario
-                        Log.d(TAG, "Customer does not exist.");
-                        Toast.makeText(DeviceRegistrationActivity.this, "Customer Not Found!", Toast.LENGTH_SHORT).show();
+                        String errorMessage = baseResponse.getMessage() != null ? baseResponse.getMessage() : "Verification failed";
+                        Log.e(TAG, "Verification failed: " + errorMessage);
+                        Toast.makeText(DeviceRegistrationActivity.this, errorMessage, Toast.LENGTH_SHORT).show();
                     }
                 } else {
-                    progressBar.setVisibility(GONE);
-
-                    Log.e(TAG, "Response unsuccessful: " + response.message());
-                    Toast.makeText(DeviceRegistrationActivity.this, "Error: " + response.message(), Toast.LENGTH_SHORT).show();
+                    String errorMessage = "Verification failed. Please try again.";
+                    if (response.errorBody() != null) {
+                        try {
+                            errorMessage = response.errorBody().string();
+                        } catch (Exception e) {
+                            Log.e(TAG, "Error reading error body: " + e.getMessage());
+                        }
+                    }
+                    Log.e(TAG, "Response unsuccessful: " + response.code() + " - " + errorMessage);
+                    Toast.makeText(DeviceRegistrationActivity.this, errorMessage, Toast.LENGTH_SHORT).show();
                 }
             }
 
             @Override
-            public void onFailure(Call<VerifyCustomerResponse> call, Throwable t) {
+            public void onFailure(Call<BaseResponse<VerifyDisplayResponse>> call, Throwable t) {
                 progressBar.setVisibility(GONE);
+                verifyButton.setEnabled(true);
                 Log.e(TAG, "API Call Failed: " + t.getMessage());
-                Toast.makeText(DeviceRegistrationActivity.this, "Failed to verify customer", Toast.LENGTH_SHORT).show();
+                Toast.makeText(DeviceRegistrationActivity.this, "Failed to verify display: " + t.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
     }
-
-    private void createDevice(String deviceId, String customerId, String gcmToken) {
-        String device_type ="android_without_lock";
-        Log.i(TAG, "ANDROID DEVICE ID:- " + deviceId + " " + "CUSTOMER ID:- " + customerId + " " + "FCM TOKEN:- " + gcmToken);
-        Preferences.save(DeviceRegistrationActivity.this, Preferences.CUSTOMER_ID, customerId);
-        Preferences.save(DeviceRegistrationActivity.this, Preferences.  KEY_FCM_TOKEN, gcmToken);
-        APIInterface apiService = APIClient.getClient().create(APIInterface.class);
-        CreateDeviceRequest request = new CreateDeviceRequest(deviceId, customerId, device_type, gcmToken);
-        Call<CreateDeviceResponse> call = apiService.createDevice(request);
-        call.enqueue(new Callback<CreateDeviceResponse>() {
-            @Override
-            public void onResponse(@NonNull Call<CreateDeviceResponse> call, @NonNull Response<CreateDeviceResponse> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    CreateDeviceResponse deviceResponse = response.body();
-                    Log.d(TAG, "Message: " + deviceResponse.getMessage());
-                    Log.d(TAG, "Registration Code: " + deviceResponse.getRegistrationCode());
-                    Preferences.save(DeviceRegistrationActivity.this, Preferences.REGISTRATION_CODE, deviceResponse.getRegistrationCode() + "");
-                    Intent intent = new Intent(DeviceRegistrationActivity.this, DeviceRegistrationActivity.class);
-                    startActivity(intent);
-                    finish();
-
-                } else {
-                    Log.e(TAG, "Response unsuccessful: " + response.message());
-                    Toast.makeText(DeviceRegistrationActivity.this, "Error: " + response.message(), Toast.LENGTH_LONG).show();
-                }
-            }
-
-            @Override
-            public void onFailure(Call<CreateDeviceResponse> call, Throwable t) {
-                Log.e(TAG, "API Call Failed: " + t.getMessage());
-                Toast.makeText(DeviceRegistrationActivity.this, "Failed to register device", Toast.LENGTH_LONG).show();
-            }
-        });
+    
+    /**
+     * Create DeviceInfo object with current device information
+     */
+    private DeviceInfo createDeviceInfo() {
+        DeviceInfo deviceInfo = new DeviceInfo();
+        
+        // Set platform
+        deviceInfo.setPlatform("android");
+        
+        // Set model
+        deviceInfo.setModel(Build.MODEL);
+        
+        // Set OS
+        deviceInfo.setOs("Android");
+        
+        // Set OS version
+        deviceInfo.setOsVersion(Build.VERSION.RELEASE);
+        
+        // Set app version (you may need to get this from BuildConfig or PackageManager)
+        try {
+            String appVersion = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            deviceInfo.setAppVersion(appVersion);
+        } catch (Exception e) {
+            deviceInfo.setAppVersion("1.0.0");
+        }
+        
+        return deviceInfo;
     }
 
 

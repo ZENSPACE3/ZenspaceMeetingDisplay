@@ -1,41 +1,115 @@
 package io.zenspace.zenspacemeetingdisplay.api;
-import com.google.gson.JsonObject;
 
-import io.zenspace.zenspacemeetingdisplay.model.CreateDeviceRequest;
-import io.zenspace.zenspacemeetingdisplay.model.CreateDeviceResponse;
-import io.zenspace.zenspacemeetingdisplay.model.MeetingSpaceStatusRequest;
-import io.zenspace.zenspacemeetingdisplay.model.ScreenshotRequest;
-import io.zenspace.zenspacemeetingdisplay.model.VerifyCustomerRequest;
-import io.zenspace.zenspacemeetingdisplay.model.VerifyCustomerResponse;
+import io.zenspace.zenspacemeetingdisplay.model.BaseResponse;
+import io.zenspace.zenspacemeetingdisplay.model.DeviceConfigResponse;
+import io.zenspace.zenspacemeetingdisplay.model.DeviceLogRequest;
+import io.zenspace.zenspacemeetingdisplay.model.DeviceLogResponse;
+import io.zenspace.zenspacemeetingdisplay.model.DisplayDetailsResponse;
+import io.zenspace.zenspacemeetingdisplay.model.HeartbeatRequest;
+import io.zenspace.zenspacemeetingdisplay.model.HeartbeatResponse;
+import io.zenspace.zenspacemeetingdisplay.model.MeetingSpaceAvailabilityResponse;
+import io.zenspace.zenspacemeetingdisplay.model.ScreenshotUploadResponse;
+import io.zenspace.zenspacemeetingdisplay.model.UpdateDeviceInfoRequest;
+import io.zenspace.zenspacemeetingdisplay.model.UpdateDeviceInfoResponse;
+import io.zenspace.zenspacemeetingdisplay.model.VerifyDisplayRequest;
+import io.zenspace.zenspacemeetingdisplay.model.VerifyDisplayResponse;
+import okhttp3.MultipartBody;
 import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.GET;
-import retrofit2.http.Header;
 import retrofit2.http.Headers;
+import retrofit2.http.Multipart;
 import retrofit2.http.POST;
-
+import retrofit2.http.PUT;
+import retrofit2.http.Part;
+import retrofit2.http.Path;
+import retrofit2.http.Query;
 
 public interface APIInterface {
+    
+    // ========== Device API Endpoints ==========
+    
+    /**
+     * Verify Display (Get Device Token)
+     * POST /api/displays/verify
+     * Authentication: Public (no auth required)
+     */
     @Headers("Content-Type: application/json")
-    @POST("meetingspace/verify_customer")
-    Call<VerifyCustomerResponse> verifyCustomer(@Body VerifyCustomerRequest request);
+    @POST("displays/verify")
+    Call<BaseResponse<VerifyDisplayResponse>> verifyDisplay(@Body VerifyDisplayRequest request);
 
+    /**
+     * Device Heartbeat
+     * POST /api/device/heartbeat
+     * Authentication: Device JWT Token (required) - Added automatically by AuthInterceptor
+     */
     @Headers("Content-Type: application/json")
-    @POST("meetingspace/create_device")
-    Call<CreateDeviceResponse> createDevice(@Body CreateDeviceRequest request);
+    @POST("device/heartbeat")
+    Call<BaseResponse<HeartbeatResponse>> sendHeartbeat(
+            @Body HeartbeatRequest request
+    );
 
+    /**
+     * Get Device Configuration
+     * GET /api/device/config
+     * Authentication: Device JWT Token (required) - Added automatically by AuthInterceptor
+     */
+    @GET("device/config")
+    Call<BaseResponse<DeviceConfigResponse>> getDeviceConfig();
 
-    @GET("meetingspace/meeting_space_state")
-    Call<JsonObject> getMeetingSpaceState(@Header("device_id") String deviceId);
-
+    /**
+     * Update Device Information
+     * PUT /api/device/info
+     * Authentication: Device JWT Token (required) - Added automatically by AuthInterceptor
+     */
     @Headers("Content-Type: application/json")
-    @POST("meetingspace/meeting_space_status")
-    Call<Void> updateMeetingSpaceStatus(@Body MeetingSpaceStatusRequest request);
+    @PUT("device/info")
+    Call<BaseResponse<UpdateDeviceInfoResponse>> updateDeviceInfo(
+            @Body UpdateDeviceInfoRequest request
+    );
 
-    @POST("meetingspace/meeting_space_screenshot_upload")
-    Call<Void> uploadScreenshot(@Header("token") String token,@Body ScreenshotRequest request);
+    /**
+     * Upload Device Logs
+     * POST /api/device/logs
+     * Authentication: Device JWT Token (required) - Added automatically by AuthInterceptor
+     */
+    @Headers("Content-Type: application/json")
+    @POST("device/logs")
+    Call<BaseResponse<DeviceLogResponse>> uploadDeviceLogs(
+            @Body DeviceLogRequest request
+    );
 
-    @GET("meetingspace/get_meeting_space_details")
-    Call<JsonObject> getMeetingSpaceDetails(@Header("token") String token, @retrofit2.http.Query("meeting_space_id") String meetingSpaceId);
+    /**
+     * Upload Device Screenshot
+     * POST /api/device/screenshot
+     * Authentication: Device JWT Token (required) - Added automatically by AuthInterceptor
+     * Content-Type: multipart/form-data
+     * Note: capturedAt is optional - pass null to use server time
+     */
+    @Multipart
+    @POST("device/screenshot")
+    Call<BaseResponse<ScreenshotUploadResponse>> uploadScreenshot(
+            @Part MultipartBody.Part file,
+            @Part(value = "captured_at") String capturedAt
+    );
 
+    /**
+     * Get Display Details (Device Access)
+     * GET /api/displays/:id
+     * Authentication: Device JWT Token OR Admin JWT Token (both accepted) - Added automatically by AuthInterceptor
+     */
+    @GET("displays/{id}")
+    Call<BaseResponse<DisplayDetailsResponse>> getDisplayDetails(
+            @Path("id") String displayId
+    );
+
+    /**
+     * Get Display Availability
+     * GET /api/displays/:displayId/availability
+     * Authentication: Device JWT Token OR Admin JWT Token (both accepted) - Added automatically by AuthInterceptor
+     */
+    @GET("displays/{displayId}/availability")
+    Call<BaseResponse<MeetingSpaceAvailabilityResponse>> getDisplayAvailability(
+            @Path("displayId") String displayId
+    );
 }

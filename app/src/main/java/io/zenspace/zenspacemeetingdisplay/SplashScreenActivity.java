@@ -332,14 +332,16 @@ public class SplashScreenActivity extends AppCompatActivity {
     }
     
     private void navigateToNextActivity() {
-
-        //check if customer already registered
-        String displayData = Preferences.get(SplashScreenActivity.this, Preferences.DISPLAY_DATA);
+        // Check if device is verified (has device token)
+        boolean isVerified = Preferences.isDeviceAuthenticated(SplashScreenActivity.this);
+        
         Intent intent;
-        if (displayData.isEmpty()) {
-            intent = new Intent(SplashScreenActivity.this, DeviceRegistrationActivity.class);
-        } else {
+        if (isVerified) {
+            // Device is verified, go to MainActivity
             intent = new Intent(SplashScreenActivity.this, MainActivity.class);
+        } else {
+            // Device not verified, go to verification screen
+            intent = new Intent(SplashScreenActivity.this, DeviceRegistrationActivity.class);
         }
         startActivity(intent);
         finish();

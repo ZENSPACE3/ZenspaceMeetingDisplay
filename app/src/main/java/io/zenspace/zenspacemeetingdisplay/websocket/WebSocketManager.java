@@ -138,15 +138,15 @@ public class WebSocketManager {
             }
         });
         
-        socket.on("webhook.processed", args -> {
-            Log.i(TAG, "Webhook processed event");
-            if (args.length > 0 && args[0] instanceof JSONObject) {
-                JSONObject data = (JSONObject) args[0];
-                if (listener != null) {
-                    listener.onWebhookProcessed(data);
-                }
-            }
-        });
+//        socket.on("webhook.processed", args -> {
+//            Log.i(TAG, "Webhook processed event");
+//            if (args.length > 0 && args[0] instanceof JSONObject) {
+//                JSONObject data = (JSONObject) args[0];
+//                if (listener != null) {
+//                    listener.onWebhookProcessed(data);
+//                }
+//            }
+//        });
         
         // Screenshot request event
         socket.on("screenshot.request", args -> {

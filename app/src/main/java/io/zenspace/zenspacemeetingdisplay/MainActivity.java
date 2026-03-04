@@ -1232,9 +1232,9 @@ public class MainActivity extends AppCompatActivity {
                 overlay.setBackgroundResource(R.drawable.background_yellow_overlay);
                 if (bookedUntil != null && !bookedUntil.isEmpty()) {
                     String formattedUntil = formatToLocalTime(bookedUntil);
-                    setFieldsData("In-Use Now", formattedUntil != null ? "booked until " + formattedUntil : "");
+                    setFieldsData("Reserved Now", formattedUntil != null ? "booked until " + formattedUntil : "");
                 } else {
-                    setFieldsData("In-Use Now", "");
+                    setFieldsData("Reserved Now", "");
                 }
                 break;
             case "in-maintenance":
@@ -1339,7 +1339,7 @@ public class MainActivity extends AppCompatActivity {
                 String endTime = formatTimeFromString(endTimeStr);
                 
                 if (startTime != null && !startTime.isEmpty() && endTime != null && !endTime.isEmpty()) {
-                    String slotType = "booked".equalsIgnoreCase(status) ? "Busy" : "Available";
+                    String slotType = "booked".equalsIgnoreCase(status) || "unavailable".equalsIgnoreCase(status)? "Busy" : "Available";
                     timeSlots.add(new TimeSlot(slotType, startTime, endTime));
                 }
             }

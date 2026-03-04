@@ -48,7 +48,7 @@ public class APIClient {
             OkHttpClient client = clientBuilder.build();
 
             retrofit = new Retrofit.Builder()
-                    .baseUrl("https://mrd-api-dev.zenspaceiot.com/api/")
+                    .baseUrl("https://api-automation.zenspace.io/api/")
                     .addConverterFactory(GsonConverterFactory.create())
                     .client(client)
                     .build();

@@ -37,7 +37,7 @@ public class AuthInterceptor implements Interceptor {
                     .header("Authorization", "Bearer " + deviceToken);
             
             Request authenticatedRequest = requestBuilder.build();
-            Log.d(TAG, "Added Authorization header to request: " + originalRequest.url());
+            Log.i(TAG, "Added Authorization header to request: " + originalRequest.url()+"deviceToken: "+deviceToken);
             
             return chain.proceed(authenticatedRequest);
         }

@@ -18,7 +18,7 @@ import io.zenspace.zenspacemeetingdisplay.utils.Preferences;
  */
 public class WebSocketManager {
     private static final String TAG = "WebSocketManager";
-    private static final String WEBSOCKET_URL = "https://mrd-api-dev.zenspaceiot.com/api/realtime";
+    private static final String WEBSOCKET_URL = "https://websocket-service.zenspace.io/realtime";
     
     private static WebSocketManager instance;
     private Socket socket;
@@ -117,7 +117,7 @@ public class WebSocketManager {
         });
         
         // Webhook events
-        socket.on("webhook.received", args -> {
+        socket.on("mrd:webhook.received", args -> {
             Log.i(TAG, "Webhook received event");
             if (args.length > 0 && args[0] instanceof JSONObject) {
                 JSONObject data = (JSONObject) args[0];
@@ -128,7 +128,18 @@ public class WebSocketManager {
         });
 
         // Webhook events
-        socket.on("display.config.updated", args -> {
+        socket.on("mrd:display.status.updated", args -> {
+            Log.i(TAG, "Webhook received event");
+            if (args.length > 0 && args[0] instanceof JSONObject) {
+                JSONObject data = (JSONObject) args[0];
+                if (listener != null) {
+                    listener.onWebhookReceived(data);
+                }
+            }
+        });
+
+        // Webhook events
+        socket.on("mrd:display.config.updated", args -> {
             Log.i(TAG, "Webhook received event");
             if (args.length > 0 && args[0] instanceof JSONObject) {
                 JSONObject data = (JSONObject) args[0];
@@ -149,7 +160,7 @@ public class WebSocketManager {
 //        });
         
         // Screenshot request event
-        socket.on("screenshot.request", args -> {
+        socket.on("mrd:screenshot.request", args -> {
             Log.i(TAG, "Screenshot request event");
             if (args.length > 0 && args[0] instanceof JSONObject) {
                 JSONObject data = (JSONObject) args[0];

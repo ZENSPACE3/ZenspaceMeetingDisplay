@@ -1793,7 +1793,8 @@ public class MainActivity extends AppCompatActivity {
         );
         
         // Optional: Add captured_at timestamp
-        String capturedAt = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+        String capturedAt = new java.text.SimpleDateFormat("yyyy-MM-ddTHH:mm:ss.SSSZ", Locale.US)
+                //2026-03-18T10:30:00.000Z
                 .format(new Date());
         
         // Note: Authorization header will be added automatically by AuthInterceptor
